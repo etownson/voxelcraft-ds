@@ -14,7 +14,7 @@ import {
   TREE_SALT, WATER_SIDES, WORLD_HEIGHT, WORLD_SEED, blockIndex, clamp, lerp, smoothstep
 } from './config.js';
 import {
-  aquiferNoise, caveNoiseA, caveNoiseB, cavernNoise, chunkRandom, detailNoise, hash3i, humidNoise,
+  aquiferNoise, caveNoiseA, caveNoiseB, cavernNoise, chunkRandom, deepCavernNoise, detailNoise, hash3i, humidNoise,
   mountainNoise, mulberry32, riverNoise, tempNoise, terrainNoise
 } from './noise.js';
 
@@ -92,6 +92,30 @@ export function caveCarvesAt(wx, y, wz) {
   return false;
 }
 
+/** The highest a deep cavern reaches, and how much rock it leaves under the surface. */
+const DEEP_CAVERN_TOP = 40;
+const DEEP_CAVERN_ROOF = 8;
+
+/**
+ * Wide, squat chambers far down: a second cavern pass on a field of its own,
+ * stretched flat so a chamber runs twenty or thirty blocks across and a few
+ * high, fading out near the bedrock so it never floors straight onto it. It is
+ * kept apart from caveCarvesAt on purpose. The spawn and monument searches ask
+ * that test about the top five blocks of a column, and a deep cavern always
+ * leaves DEEP_CAVERN_ROOF blocks of rock overhead, so their answers, and with
+ * them SP0 and every beacon site of a world already started, stay as they were.
+ */
+function deepCavernAt(wx, y, wz, h) {
+  if (y > DEEP_CAVERN_TOP || y > h - DEEP_CAVERN_ROOF) return false;
+  const fade = Math.min(1, (y - 4) / 6);
+  return deepCavernNoise.noise3(wx * 0.016, y * 0.04, wz * 0.016) * fade > 0.4;
+}
+
+/** Everything the carver hollows out at this cell of a column h high. */
+function caveCutAt(wx, y, wz, h) {
+  return caveCarvesAt(wx, y, wz) || deepCavernAt(wx, y, wz, h);
+}
+
 /**
  * Would hollowing out this cell open the cave to the sea? Terrain generates
  * water in every column from its own surface up to sea level, so a cut touches
@@ -150,11 +174,12 @@ function caveFill(table, y) {
  * The four sides are enough: a column shares its table top to bottom, and
  * fluid only moves sideways and down.
  */
-function cutCrossesAquifer(tables, x, z, y, fill, wx, wz) {
+function cutCrossesAquifer(tables, heights, x, z, y, fill, wx, wz) {
   for (const [dx, dz] of WATER_SIDES) {
     const table = tables[(x + 1 + dx) + (z + 1 + dz) * (CHUNK_SIZE + 2)];
     if (caveFill(table, y) === fill) continue;
-    if (caveCarvesAt(wx + dx, y, wz + dz)) return true;
+    const h = heights[(x + dx + CAVE_REACH) + (z + dz + CAVE_REACH) * CAVE_SPAN];
+    if (caveCutAt(wx + dx, y, wz + dz, h)) return true;
   }
   return false;
 }
@@ -181,9 +206,10 @@ function cutJoinsCave(heights, x, y, z, wx, wz) {
       const nx = cx + dx;
       const ny = cy + dy;
       const nz = cz + dz;
-      if (ny < 4 || ny > heights[(nx + CAVE_REACH) + (nz + CAVE_REACH) * CAVE_SPAN]) continue;
+      const nh = heights[(nx + CAVE_REACH) + (nz + CAVE_REACH) * CAVE_SPAN];
+      if (ny < 4 || ny > nh) continue;
       if (seen.some(([sx, sy, sz]) => sx === nx && sy === ny && sz === nz)) continue;
-      if (!caveCarvesAt(wx + nx - x, ny, wz + nz - z)) continue;
+      if (!caveCutAt(wx + nx - x, ny, wz + nz - z, nh)) continue;
       seen.push([nx, ny, nz]);
       if (seen.length >= MIN_CAVE_CELLS) return true;
     }
@@ -197,10 +223,11 @@ const CAVE_REACH = MIN_CAVE_CELLS - 1;
 const CAVE_SPAN = CHUNK_SIZE + 2 * CAVE_REACH;
 
 /**
- * Carve connected spaghetti tunnels and occasional larger caverns. A cut fills
- * with what its region holds at that height: water up to the region's table,
- * lava at or below LAVA_LEVEL in a dry region, air everywhere else. The sea
- * test still applies, so no cave fluid is ever generated against the sea.
+ * Carve connected spaghetti tunnels, occasional larger caverns and the wide
+ * deep chambers under them. A cut fills with what its region holds at that
+ * height: water up to the region's table, lava at or below LAVA_LEVEL in a dry
+ * region, air everywhere else. The sea test still applies, so no cave fluid is
+ * ever generated against the sea.
  */
 function carveCaves(chunk) {
   const baseX = chunk.cx * CHUNK_SIZE;
@@ -237,13 +264,13 @@ function carveCaves(chunk) {
         const index = blockIndex(x, y, z);
         const id = blocks[index];
         if (id === B.AIR || isWater(id) || id === B.BEDROCK) continue;
-        if (!caveCarvesAt(wx, y, wz)) continue;
+        if (!caveCutAt(wx, y, wz, h)) continue;
         if (!cutJoinsCave(heights, x, y, z, wx, wz)) continue;
         // A cave that starts out touching the sea is a cave the simulation then
         // has to flood, so no cut here may reach the water.
         if (cutOpensSea(chunk, x, z, y, h)) continue;
         const fill = caveFill(table, y);
-        if (cutCrossesAquifer(tables, x, z, y, fill, wx, wz)) continue;
+        if (cutCrossesAquifer(tables, heights, x, z, y, fill, wx, wz)) continue;
         blocks[index] = fill;
       }
     }

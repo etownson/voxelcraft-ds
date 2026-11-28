@@ -396,6 +396,15 @@ Terrain content:
   stone. A cut is therefore kept only when it joins at least three face-connected cells
   the cave test carves (`MIN_CAVE_CELLS`); the cave test itself is unchanged, so the
   spawn and beacon site searches, which avoid it, still pick the same columns
+- Deep caverns: wide, squat chambers twenty or thirty blocks across, carved by a third
+  noise field of their own at or below y=40 (`deepCavernAt`), fading out just above the
+  bedrock band, so a long mine down or a tunnel followed deep enough opens into a hall
+  every hundred blocks or so. They roughly add a third to the open space underground,
+  and the ones low enough hold lava or their region's water like any other cave. A
+  chamber always leaves eight blocks of rock under the surface (`DEEP_CAVERN_ROOF`), and
+  it stays out of the cave test the spawn and monument searches read, so SP0 and every
+  beacon site of a world already started stay where they were. A world already started
+  does gain them under ground it has generated before, wherever the player has not dug
 - Cave fluids by region. A coarse noise field (`waterTableAt`) splits the underground
   into regions about a hundred blocks across:
   - About half are dry. Their caves are air, except at or below y=10 (`LAVA_LEVEL`),
