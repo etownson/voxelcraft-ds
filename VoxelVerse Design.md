@@ -1331,7 +1331,11 @@ Up to four players share one world, peer to peer, with no server of the game's o
 - **Mobs** think only on the host. Its mobs chase the nearest living player, each
   spawn pass centres on the next player in turn, and a creeper's blast reaches
   everyone in range. The host sends every mob ten times a second; a guest draws
-  them as pictures that never spawn, think or die on their own. A guest's hit or
+  them as pictures that never spawn, think or die on their own. The pictures are
+  not held to the guest's mob cap: the host has already counted them against its
+  own, which grows with every walker it sees, while a guest's counts only the
+  guest. Holding them to it used to drop the newest of the host's mobs once the
+  host had more than 21, so a guest lost the night's hostiles first. A guest's hit or
   arrow on a picture is sent to the host to apply; a bite or blast on a guest is
   sent to that guest, with the shove, to feel. Mobs exist only where the host's
   chunks are loaded, so a guest who wanders far from the host walks an empty world
