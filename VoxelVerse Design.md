@@ -1156,17 +1156,22 @@ walking, so a crowd stands round the player in a ring instead of merging into on
 
 Population is a budget:
 
-- `MOB_CAP` 16 total, split into `PASSIVE_CAP` 5 and `HOSTILE_CAP` 8 that add up to
-  no more than the total with no reservations — a healthy herd can never decide how
-  dangerous the night is. All three were halved from 32, 10 and 16 so the world holds
-  half as many animals and half as many enemies at once
+- `MOB_CAP` 21 total for one walker, split into `PASSIVE_CAP` 10 and `HOSTILE_CAP` 8
+  that add up to no more than the total with no reservations — a healthy herd can
+  never decide how dangerous the night is. The total is always the two caps plus 3.
+  The herd cap was 5, and at 5 a walk across green country could pass with no animal
+  in sight; 10 keeps a few in view without making meat a stipend. In co-op each extra
+  walker adds `PASSIVE_CAP_PER_WALKER` 5 to the herd cap (and so to the total),
+  counted for up to four walkers, because the cap is shared and two players hunting
+  apart would otherwise split one player's animals
 - Passive animals — cows, pigs, sheep, chickens — spawn on grass in plains, forest, and
   rainforest as chunks load. Chickens, the only source of feathers, are the most
   common species in every one of them: plains roll chicken 30%, cow 25%, pig 20%,
   sheep 25%; forest chicken 40% and cow, pig, sheep 20% each; rainforest chicken
-  60%, pig 22%, cow 18%. They are deliberately scarce: fewer than half of grassy
-  chunks hold a herd (38%), a herd is a lone animal 80% of the time and a pair 20%, and
-  the refill sweep runs every 5 s. There is no breeding and passives never despawn on a
+  60%, pig 22%, cow 18%. They are kept thin: a little over half of grassy chunks
+  hold a herd (55%, up from 38%), a herd is a lone animal 55% of the time, a pair 35%
+  and three 10%, and the refill sweep runs every 5 s for each walker in turn, so a
+  guest far from the host sees their own country fill. There is no breeding and passives never despawn on a
   roll, so these knobs are the whole supply: meat is a find, not a stipend, and the
   wheat field is the reliable half of the food economy. A chunk's herd roll is spent
   only while the player is close enough to have seen it, so herds arrive as the player

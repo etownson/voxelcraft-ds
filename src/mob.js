@@ -105,20 +105,30 @@ export function setMobSpawning(on) { mobSpawningOn = !!on; }
  * which put the groups in direct competition for the last few slots: a
  * comfortable herd of animals left room for only 9 zombies, and the total sat
  * at 29 of 30 with nowhere to put anything. Splitting the budget means a full
- * herd can no longer decide how dangerous the night is. All three were halved
- * together (from 32, 10 and 16) so the world holds half as many animals and
- * half as many hostiles at once.
+ * herd can no longer decide how dangerous the night is. The total is the two
+ * caps plus a little headroom, so it grows with the herd in co-op.
  */
-export const MOB_CAP = 16;
+const MOB_CAP_HEADROOM = 3;
 /**
- * Animals are deliberately scarce. Cooked meat is the best food in the game — worth
- * nearly twice a loaf of bread — and a landscape that refills itself with cows
- * makes farming optional forever. A herd this thin, arriving this rarely,
- * cannot keep a busy player in meat, so wheat becomes the meal they plan the
- * day around. See the animal scarcity addendum in the design document.
+ * Animals are kept thin but not rare. Cooked meat is the best food in the game,
+ * so a landscape that refills itself with cows would make farming optional, but
+ * at 5 the herd was so thin that a walk across green country could pass with
+ * no animal in sight at all, and the world felt empty rather than lean. Ten for
+ * one walker keeps a few in view on grass without feeding a busy player for
+ * free. See "Animals and mobs" in the design document.
  */
-export const PASSIVE_CAP = 5;
+export const PASSIVE_CAP = 10;
+/**
+ * Each extra co-op walker adds this many to the herd cap. The cap is shared, so
+ * without it two players hunting apart split one player's animals between
+ * them. Counted for at most PASSIVE_CAP_WALKERS walkers, to keep a crowded
+ * session inside the performance budget.
+ */
+export const PASSIVE_CAP_PER_WALKER = 5;
+const PASSIVE_CAP_WALKERS = 4;
 export const HOSTILE_CAP = 8;
+/** The base total, for one walker. `mobCap()` is the live one. */
+export const MOB_CAP = PASSIVE_CAP + HOSTILE_CAP + MOB_CAP_HEADROOM;
 const MOB_SALT = 0x4D0B5A17;
 /**
  * A chunk only earns its herd roll while the player is this close, which is
@@ -686,7 +696,7 @@ export function createMobModel(type, sheared = false) {
 
 export function spawnMob(type, x, y, z, options = {}) {
   const def = MOB_DEFS[type];
-  if (!def || mobs.length >= MOB_CAP) return null;
+  if (!def || mobs.length >= mobCap()) return null;
 
   // Difficulty is read off the ground the mob arrives on, not the ground it
   // wanders to: the X and Z distance from SP0 and the depth below sea level
@@ -1820,13 +1830,29 @@ export function updateMobs(dt) {
   passiveSpawnTimer -= dt;
   if (passiveSpawnTimer <= 0) {
     passiveSpawnTimer = PASSIVE_SPAWN_INTERVAL;
-    trySpawnPassive();
+    // Every walker gets a sweep of their own, so a guest grazing country the
+    // host is nowhere near still sees it fill.
+    for (const walker of walkers) {
+      focusWalker = walker;
+      trySpawnPassive();
+    }
   }
   focusWalker = null;
 }
 
 /** Whose turn it is to be the centre of a spawn pass, in co-op. */
 let spawnTurn = 0;
+
+/** The herd cap right now: the base, plus a share for each other walker. */
+export function passiveCap() {
+  const walkers = Math.min(walkerList().length, PASSIVE_CAP_WALKERS);
+  return PASSIVE_CAP + PASSIVE_CAP_PER_WALKER * (walkers - 1);
+}
+
+/** The total mob budget right now, which grows with the herd cap. */
+export function mobCap() {
+  return passiveCap() + HOSTILE_CAP + MOB_CAP_HEADROOM;
+}
 
 export function countMobs(hostile) {
   let count = 0;
@@ -1988,10 +2014,10 @@ function spawnHostileAtRandomColumn() {
 function rollChunkHerd(chunk) {
   if (!mobSpawningOn) return false;
   if (chunk.mobSpawnChecked) return false;
-  // The only gate this needs is its own cap: PASSIVE_CAP and HOSTILE_CAP are
-  // sized to fit inside MOB_CAP together, so a full herd can never be what
+  // The only gate this needs is its own cap: the herd and hostile caps are
+  // sized to fit inside the total together, so a full herd can never be what
   // leaves no room for a night spawn.
-  if (countMobs(false) >= PASSIVE_CAP) return false;
+  if (countMobs(false) >= passiveCap()) return false;
 
   const centerX = chunk.cx * CHUNK_SIZE + CHUNK_SIZE / 2;
   const centerZ = chunk.cz * CHUNK_SIZE + CHUNK_SIZE / 2;
@@ -2013,9 +2039,9 @@ function rollChunkHerd(chunk) {
   chunk.herdSpentAt = herdClock;
 
   const rand = chunkRandom(chunk.cx, chunk.cz, MOB_SALT);
-  // Fewer than half of grassy chunks hold a herd, so green country is still
-  // no guaranteed butcher.
-  if (rand() > 0.38) return false;
+  // A little over half of grassy chunks hold a herd, so green country shows
+  // animals but is still no guaranteed butcher.
+  if (rand() > 0.55) return false;
 
   let spot = null;
   for (let attempt = 0; attempt < 22; attempt++) {
@@ -2048,9 +2074,10 @@ function rollChunkHerd(chunk) {
   }
 
   let spawned = false;
-  // Mostly one animal grazing alone, occasionally a pair.
-  const herd = rand() < 0.8 ? 1 : 2;
-  for (let i = 0; i < herd && countMobs(false) < PASSIVE_CAP; i++) {
+  // Most often one animal grazing alone, often a pair, now and then three.
+  const herdRoll = rand();
+  const herd = herdRoll < 0.55 ? 1 : herdRoll < 0.9 ? 2 : 3;
+  for (let i = 0; i < herd && countMobs(false) < passiveCap(); i++) {
     const ox = spot.x + (rand() - 0.5) * 1.8;
     const oz = spot.z + (rand() - 0.5) * 1.8;
     const mob = spawnMob(type, ox, spot.y + 0.02, oz, {
@@ -2103,8 +2130,8 @@ onChunkMeshed(rollChunkHerd);
  * unspent and spends one of them.
  */
 export function trySpawnPassive() {
-  if (countMobs(false) >= PASSIVE_CAP) return null;
-  // No total-cap check here either: the two group caps fit inside MOB_CAP
+  if (countMobs(false) >= passiveCap()) return null;
+  // No total-cap check here either: the two group caps fit inside the total
   // together, so animals cannot spend the hostile half of the budget.
   // Grazing animals should not arrive on a dark landscape.
   if (daylight < 0.35) return null;
