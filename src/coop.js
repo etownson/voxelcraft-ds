@@ -565,7 +565,7 @@ function syncPuppets(rows) {
       mob = null;
     }
     if (!mob) {
-      mob = spawnMob(type, x, y, z, { yaw, sheared: !!(flags & 1) });
+      mob = spawnMob(type, x, y, z, { yaw, sheared: !!(flags & 1), puppet: true });
       if (!mob) continue;
       mob.netId = id;
       mob.netPos = new THREE.Vector3(x, y, z);

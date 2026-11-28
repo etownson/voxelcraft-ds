@@ -694,9 +694,15 @@ export function createMobModel(type, sheared = false) {
   };
 }
 
+/**
+ * `options.puppet` marks a co-op guest's picture of one of the host's mobs. The
+ * host has already counted it against its own cap, which grows with every
+ * walker it can see; a guest's cap counts only the guest, so holding a puppet
+ * to it dropped the newest of the host's mobs, the night's hostiles first.
+ */
 export function spawnMob(type, x, y, z, options = {}) {
   const def = MOB_DEFS[type];
-  if (!def || mobs.length >= mobCap()) return null;
+  if (!def || (!options.puppet && mobs.length >= mobCap())) return null;
 
   // Difficulty is read off the ground the mob arrives on, not the ground it
   // wanders to: the X and Z distance from SP0 and the depth below sea level
