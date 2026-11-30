@@ -1165,14 +1165,17 @@ walking, so a crowd stands round the player in a ring instead of merging into on
 
 Population is a budget:
 
-- `MOB_CAP` 21 total for one walker, split into `PASSIVE_CAP` 10 and `HOSTILE_CAP` 8
+- `MOB_CAP` 19 total for one walker, split into a herd cap of 8 and `HOSTILE_CAP` 8
   that add up to no more than the total with no reservations — a healthy herd can
   never decide how dangerous the night is. The total is always the two caps plus 3.
   The herd cap was 5, and at 5 a walk across green country could pass with no animal
-  in sight; 10 keeps a few in view without making meat a stipend. In co-op each extra
-  walker adds `PASSIVE_CAP_PER_WALKER` 5 to the herd cap (and so to the total),
-  counted for up to four walkers, because the cap is shared and two players hunting
-  apart would otherwise split one player's animals
+  in sight. It went to 10, but with a refill sweep around every walker that fed a busy
+  player too freely, so the herd now runs at three quarters (`PASSIVE_SCALE` 0.75 of
+  `PASSIVE_CAP` 10): a few in view on grass without making meat a stipend. In co-op
+  each extra walker adds `PASSIVE_CAP_PER_WALKER` 5 before the same scaling, counted
+  for up to four walkers, so the herd is 8, 11, 15 and 19 for one to four walkers.
+  The cap is shared, and two players hunting apart would otherwise split one
+  player's animals
 - Passive animals — cows, pigs, sheep, chickens — spawn on grass in plains, forest, and
   rainforest as chunks load. Chickens, the only source of feathers, are the most
   common species in every one of them: plains roll chicken 30%, cow 25%, pig 20%,

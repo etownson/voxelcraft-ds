@@ -114,10 +114,17 @@ const MOB_CAP_HEADROOM = 3;
  * so a landscape that refills itself with cows would make farming optional, but
  * at 5 the herd was so thin that a walk across green country could pass with
  * no animal in sight at all, and the world felt empty rather than lean. Ten for
- * one walker keeps a few in view on grass without feeding a busy player for
- * free. See "Animals and mobs" in the design document.
+ * one walker kept a few in view on grass, but with the refill sweeps it fed a
+ * busy player too freely, so `PASSIVE_SCALE` runs the herd at three quarters of
+ * this: 8 for one walker. See "Animals and mobs" in the design document.
  */
 export const PASSIVE_CAP = 10;
+/**
+ * The share of the herd caps (base and per walker) that actually grazes. Scaled
+ * once in `passiveCap()`, so solo and co-op thin together: 8, 11, 15 and 19
+ * animals for one to four walkers.
+ */
+const PASSIVE_SCALE = 0.75;
 /**
  * Each extra co-op walker adds this many to the herd cap. The cap is shared, so
  * without it two players hunting apart split one player's animals between
@@ -128,7 +135,7 @@ export const PASSIVE_CAP_PER_WALKER = 5;
 const PASSIVE_CAP_WALKERS = 4;
 export const HOSTILE_CAP = 8;
 /** The base total, for one walker. `mobCap()` is the live one. */
-export const MOB_CAP = PASSIVE_CAP + HOSTILE_CAP + MOB_CAP_HEADROOM;
+export const MOB_CAP = Math.round(PASSIVE_SCALE * PASSIVE_CAP) + HOSTILE_CAP + MOB_CAP_HEADROOM;
 const MOB_SALT = 0x4D0B5A17;
 /**
  * A chunk only earns its herd roll while the player is this close, which is
@@ -1852,7 +1859,7 @@ let spawnTurn = 0;
 /** The herd cap right now: the base, plus a share for each other walker. */
 export function passiveCap() {
   const walkers = Math.min(walkerList().length, PASSIVE_CAP_WALKERS);
-  return PASSIVE_CAP + PASSIVE_CAP_PER_WALKER * (walkers - 1);
+  return Math.round(PASSIVE_SCALE * (PASSIVE_CAP + PASSIVE_CAP_PER_WALKER * (walkers - 1)));
 }
 
 /** The total mob budget right now, which grows with the herd cap. */
