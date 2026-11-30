@@ -180,6 +180,23 @@ html, body {
 .shield.half {
   background: linear-gradient(90deg, #c2d2e2 50%, #2b3440 50%);
 }
+/* Air row: ten bubbles above the food bar, shown only while the eyes are
+   under water or the lung is still filling. Anchored on the right and spent
+   from the left, as Minecraft does; with row-reverse that is the end of the
+   list. Gone bubbles keep their space so the row never jumps. */
+#air {
+  display: flex; flex-direction: row-reverse; gap: 3px;
+  filter: drop-shadow(0 2px 0 rgba(0,0,0,0.55));
+}
+#air.hidden { display: none; }
+.bubble {
+  width: 13px; height: 13px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0 16%, #9fd4f2 40%, #3f86c4 80%, #2a5f93 100%);
+  transition: opacity 0.12s linear, transform 0.12s linear;
+}
+.bubble.pop { transform: scale(1.25); opacity: 0.55; }
+.bubble.gone { opacity: 0; }
+
 /* Hearts on the left, armour and food stacked on the right, stretched to the
    width of the hotbar so all three rows line up the way Minecraft does. */
 #vitals {

@@ -55,7 +55,7 @@ import {
 import { isWorldDirty, markWorldDirty, world } from './chunks.js';
 import { attackMob, clearMobTarget, mobTarget, updateCombat, updateMobTarget } from './combat.js';
 import {
-  B, CHUNK_SIZE, DAY_LENGTH_SECONDS, DEATH_ESSENCE_LOSS, DAY_START, EXHAUSTION_THRESHOLD, EYE_HEIGHT, HUNGER_MAX,
+  AIR_MAX, B, CHUNK_SIZE, DAY_LENGTH_SECONDS, DEATH_ESSENCE_LOSS, DAY_START, EXHAUSTION_THRESHOLD, EYE_HEIGHT, HUNGER_MAX,
   HUNGER_REGEN_MIN, SATURATION_ON_RESPAWN, WATER_NEIGHBORS, WATER_TICK_SECONDS, WORLD_HEIGHT,
   WORLD_SEED, blockIndex, clamp
 } from './config.js';
@@ -87,7 +87,7 @@ import {
 } from './fx.js';
 import {
   damagePlayer, healPlayer, respawnPlayer, setDeathView, setRespawnArrival, tryEatSelectedItem,
-  tryUseSelectedItem, updateBurning, updateHealth, updateHunger
+  tryUseSelectedItem, updateBreath, updateBurning, updateHealth, updateHunger
 } from './health.js';
 import {
   heldCamera, heldModelKey, heldRoot, heldScene, syncHeldAngles, triggerHeldSwing,
@@ -97,7 +97,7 @@ import {
   GIVE_ITEMS, activeScreen, activeScreenAt, clearDamageFlash, closeScreen, controlHintEl,
   deathCauseEl, deathPenaltyEl, deathScreenEl, dismissTransmission, fadeDamageFlash, fps, handlePadScreenTap, hungerBarEl,
   openScreen, padCursor, padSensitivityEl, padStatusEl, paintBurning, renderArmorBar, renderEssence, updateEnchanterGauges,
-  paintCoopHold, paintJoinStatus, paintThreat, paintWaypoint, renderHealth, renderHotbar, renderHunger, renderScreen, sampleFrameRate,
+  paintCoopHold, paintJoinStatus, paintThreat, paintWaypoint, renderAir, renderHealth, renderHotbar, renderHunger, renderScreen, sampleFrameRate,
   selectHotbarSlot, setBeaconJumper, setTransmissionFinisher, showDamageFlash, showToast,
   showTransmission, sleepFadeEl, sprintStateEl,
   toggleInventory, toggleJournal, updateCursorVisual, updateDebug, paintPosition,
@@ -135,7 +135,7 @@ import {
 } from './pacing.js';
 import { PRESET_STAGES, stageKit } from './presets.js';
 import {
-  aimPlayer, applyLook, player, setDamageFlash, setHealthPainter, setHungerPainter, view
+  aimPlayer, applyLook, player, setAirPainter, setDamageFlash, setHealthPainter, setHungerPainter, view
 } from './player.js';
 import { camera, renderer, scene, skyDome } from './render.js';
 import {
@@ -540,6 +540,7 @@ setAssistSight(sightClear);
 registerSpeaker(showToast);
 
 setHungerPainter(renderHunger);
+setAirPainter(renderAir);
 
 /* The carried essence gets its picture the same way: the essence layer says
    when the total moves, and never names the row it draws. The menu's mission
@@ -705,7 +706,8 @@ setDeathView({
       skeleton: 'A skeleton shot you.',
       starving: 'You starved with nothing to eat.',
       lava: 'You tried to swim in lava.',
-      fire: 'You burned to death.'
+      fire: 'You burned to death.',
+      drown: 'You drowned.'
     };
     deathCauseEl.textContent = messages[cause] || 'The world got the better of you.';
     // A death costs a tenth of the carried essence. The pack is kept, so this
@@ -1325,6 +1327,7 @@ window.__voxelcraft = {
     player.saturation = SATURATION_ON_RESPAWN;
     player.exhaustion = 0;
     player.fireTime = 0;
+    player.air = AIR_MAX;
     setDayTime(DAY_START);
     applyDayNight();
     // The arrival's words send the walker to beacon 1; a preset is past that.
@@ -1333,6 +1336,7 @@ window.__voxelcraft = {
     selectHotbarSlot(0);
     renderHealth();
     renderHunger();
+    renderAir();
     renderArmorBar();
     renderHotbar();
     paintMenuMission();
@@ -2477,6 +2481,7 @@ window.__voxelcraft = {
       updateArchery(dt);
       updateHealth(dt);
       updateBurning(dt);
+      updateBreath(dt);
       updateHunger(dt);
       updateHeldItem(dt, heldFrame());
       updateItemEntities(dt);
@@ -2514,6 +2519,7 @@ window.__voxelcraft = {
       updateArchery(dt);
       updateHealth(dt);
       updateBurning(dt);
+      updateBreath(dt);
       updateHunger(dt);
       updateHeldItem(dt, heldFrame());
       updateItemEntities(dt);
@@ -2820,6 +2826,7 @@ function animate(now) {
     if (!uiOpen) updateHeldItem(dt, heldFrame());
     updateHealth(dt);
     updateBurning(dt);
+    updateBreath(dt);
     updateHunger(dt);
     updateItemEntities(dt);
     updateEssenceBubbles(dt);

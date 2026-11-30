@@ -555,7 +555,7 @@ Health:
 
 - 10 hearts (20 health points), drawn as a heart bar above the hotbar
 - Damage from hostile mobs, creepers, starvation, falls greater than 3 blocks, lava and
-  fire (see In lava)
+  fire (see In lava), and drowning (see Breath)
 - Health regenerates only through the hunger system (see Hunger): a nearly full stomach
   heals, an empty one kills
 - On death, a respawn screen offers a respawn (its button, the `A` key, or gamepad A)
@@ -744,8 +744,8 @@ iron 40%, diamond 63%, enchanted leather 30%, enchanted iron 51%, enchanted diam
 Each hit costs one random worn piece four durability per point absorbed, so a set wears
 unevenly, and a piece that runs out un-equips itself. The HUD draws the set as ten
 shields above the hunger bar, one per two scaled points, so ten full shields mean a full
-enchanted diamond set; the row is hidden while nothing is worn. Starvation
-damage goes straight through armour.
+enchanted diamond set; the row is hidden while nothing is worn. Starvation and
+drowning damage go straight through armour.
 
 ## Hunger and food
 
@@ -994,6 +994,26 @@ nothing walks into it on purpose.
   orange that ignores the time of day, and an orange wash covers the screen
   (`#lava-tint`). While the body is in lava or on fire, flames flicker up from the
   bottom of the view (`#burn-glow`)
+
+### Breath
+
+Minecraft Java's air clock, tick for tick (`updateBreath` in `src/health.js`, numbers in
+`src/config.js`):
+
+| Rule | Value |
+| --- | --- |
+| Lung | 15 s (300 ticks), spent while the eyes are under water |
+| First drowning hit | 16 s under: the lung runs dry, then one more second |
+| After that | 2 damage (a heart) every second, straight through armour, no exhaustion |
+| Refill | 4 ticks a tick out of water: empty to full in 3.75 s |
+
+Only the eyes count: a swimmer with their head above the surface breathes, however
+deep the rest is. A hit the hurt cooldown turns away is retried the next frame, as
+lava's is. Ten bubbles sit above the food bar while the eyes are under water or the
+lung is still filling, anchored on the right and spent from the left, with Minecraft's
+popping bubble for the last two ticks of each tenth. There is no Respiration or water
+breathing yet. Death message: "You drowned." The breath left is saved as the player's
+`air`, written only while the lung is short, and respawning fills it.
 
 ### Buckets
 

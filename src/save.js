@@ -28,14 +28,14 @@ import {
 import { clearWorldDirty, world } from './chunks.js';
 import { playerCollidesAt } from './collision.js';
 import {
-  BURN_SECONDS, CHUNK_SIZE, EXHAUSTION_THRESHOLD, HUNGER_MAX, SATURATION_ON_RESPAWN, WORLD_HEIGHT,
+  AIR_MAX, BURN_SECONDS, CHUNK_SIZE, EXHAUSTION_THRESHOLD, HUNGER_MAX, SATURATION_ON_RESPAWN, WORLD_HEIGHT,
   WORLD_SEED, clamp
 } from './config.js';
 import { beaconsActivatedCount, restoreBeaconProgress, setSpawnPoint0, spawnPoint } from './beacons.js';
 import { essenceCount, setEssence } from './essence.js';
 import { syncHeldAngles } from './held.js';
 import { INVENTORY_SIZE, armorSlots, currentSlot, inventory, paintArmorBar } from './inventory.js';
-import { applyLook, paintHealth, paintHunger, player, restorePlayerLook, view } from './player.js';
+import { applyLook, paintAir, paintHealth, paintHunger, player, restorePlayerLook, view } from './player.js';
 import { dayTime } from './sky.js';
 import { DEFAULT_WORLD_ID, activeWorld, registerWorldKey, worldKey } from './worlds.js';
 
@@ -130,6 +130,10 @@ import { DEFAULT_WORLD_ID, activeWorld, registerWorldKey, worldKey } from './wor
  * The meat pie, meat stew and apple pie ride schema 8 without a bump: they are
  * new item ids and nothing else, so a save written before them holds none and
  * reads exactly as it did.
+ *
+ * Drowning rides schema 8 too. `player.air` is the breath left in seconds,
+ * written only while it is below a full lung, so a save without it is a
+ * player with a full lung, which every save before drowning was.
  */
 export const SAVE_KEY = 'voxelcraft:world:v7';
 export const LEGACY_SAVE_KEYS = [
@@ -338,7 +342,10 @@ function serializeWorldSave() {
       exhaustion: Number(player.exhaustion.toFixed(3)),
       // Seconds left to burn, written only while the player is on fire, so a
       // save from someone not burning reads exactly as it did before fire.
-      ...(player.fireTime > 0 ? { fire: Number(player.fireTime.toFixed(2)) } : {})
+      ...(player.fireTime > 0 ? { fire: Number(player.fireTime.toFixed(2)) } : {}),
+      // Breath left, written only while the lung is short, so a save from
+      // someone on dry land reads exactly as it did before drowning.
+      ...(player.air < AIR_MAX ? { air: Number(player.air.toFixed(2)) } : {})
     },
     slot: currentSlot(),
     time: dayTime,
@@ -738,11 +745,15 @@ export function restoreSavedPlayer(save) {
   // A missing fire is no fire: every save before lava, and every save written
   // while nobody was burning.
   player.fireTime = clamp(Number(p.fire) || 0, 0, BURN_SECONDS);
+  // A missing breath is a full lung: every save before drowning, and every
+  // save written above water.
+  player.air = p.air === undefined ? AIR_MAX : clamp(Number(p.air) || 0, 0, AIR_MAX);
   // Both bars are repainted here rather than left to the world's first frame:
   // the pictures were drawn when the page was still holding a whole, fed player,
   // and a save is allowed to hold a wounded one.
   paintHealth();
   paintHunger();
+  paintAir();
   applyLook();
   saveArrival.placeCamera();
   syncHeldAngles(view.yaw, view.pitch);

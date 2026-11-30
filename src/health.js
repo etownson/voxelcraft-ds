@@ -25,7 +25,7 @@ import { ITEMS } from './blocks.js';
 import { markWorldDirty } from './chunks.js';
 import { tryShearMob } from './combat.js';
 import {
-  BURN_DAMAGE, BURN_INTERVAL, BURN_SECONDS, EXHAUSTION, HUNGER_MAX, LAVA_DAMAGE,
+  AIR_MAX, AIR_REFILL_RATE, DROWN_DAMAGE, DROWN_INTERVAL, BURN_DAMAGE, BURN_INTERVAL, BURN_SECONDS, EXHAUSTION, HUNGER_MAX, LAVA_DAMAGE,
   LAVA_DAMAGE_INTERVAL, HUNGER_REGEN_MIN, REGEN_INTERVAL, SATURATION_BOOST_COST,
   SATURATION_BOOST_INTERVAL, SATURATION_ON_RESPAWN, STARVE_INTERVAL, clamp
 } from './config.js';
@@ -35,7 +35,7 @@ import {
   armorAbsorbed, armorDefense, consumeSelectedItem, getSelectedStack, wearArmour
 } from './inventory.js';
 import {
-  addExhaustion, clearDamage, fadeDamage, flashDamage, paintHealth, paintHunger, player
+  addExhaustion, clearDamage, fadeDamage, flashDamage, paintAir, paintHealth, paintHunger, player
 } from './player.js';
 import { say } from './say.js';
 
@@ -71,15 +71,16 @@ export function damagePlayer(amount, cause = 'unknown') {
   if (player.dead || !Number.isFinite(amount) || amount <= 0) return false;
   if (player.hurtCooldown > 0 && cause !== 'fall') return false;
 
-  // Starvation walks straight past armour, as it does in Minecraft: a set of iron
-  // must not turn an empty stomach into a slow tick that grinds the kit to dust
-  // while you sit there. It exhausts nobody either, because Minecraft only
-  // charges exhaustion for damage armour was in a position to block.
-  const starving = cause === 'starving';
-  const defense = starving ? 0 : armorDefense();
+  // Starvation and drowning walk straight past armour, as they do in Minecraft:
+  // a set of iron must not turn an empty stomach or an empty lung into a slow
+  // tick that grinds the kit to dust while you sit there. They exhaust nobody
+  // either, because Minecraft only charges exhaustion for damage armour was in
+  // a position to block.
+  const piercing = cause === 'starving' || cause === 'drown';
+  const defense = piercing ? 0 : armorDefense();
   const absorbed = armorAbsorbed(defense, amount);
   if (absorbed > 0) wearArmour(absorbed);
-  if (!starving) addExhaustion(EXHAUSTION.hurt);
+  if (!piercing) addExhaustion(EXHAUSTION.hurt);
 
   player.health = Math.max(0, player.health - (amount - absorbed));
   player.hurtCooldown = 0.35;
@@ -126,6 +127,8 @@ export function respawnPlayer() {
   player.regenDelay = 0;
   player.fallPeakY = 0;
   player.fireTime = 0;
+  player.air = AIR_MAX;
+  paintAir();
   lavaTimer = LAVA_DAMAGE_INTERVAL;
   fireTimer = 0;
   starveTimer = 0;
@@ -192,6 +195,32 @@ export function updateBurning(dt) {
     fireTimer -= BURN_INTERVAL;
   }
   if (player.fireTime <= 0) fireTimer = 0;
+}
+
+/* ---------- Breath ---------- */
+
+/**
+ * The lung runs down while the eyes are under water and fills four times as
+ * fast once they are out, on Minecraft's clock (see AIR_MAX). An empty lung
+ * keeps counting down past zero; at minus one second the body takes a heart
+ * and the count starts again from zero. A bite the hurt cooldown turned away
+ * is tried again next frame, as lava's is, so a mob cannot buy a free breath.
+ */
+export function updateBreath(dt) {
+  if (dt <= 0 || player.dead) return;
+  if (player.headInWater) {
+    player.air -= dt;
+    if (player.air <= -DROWN_INTERVAL) {
+      player.air = -DROWN_INTERVAL;
+      if (damagePlayer(DROWN_DAMAGE, 'drown') && !player.dead) player.air = 0;
+    }
+  } else if (player.air < AIR_MAX) {
+    player.air = Math.min(AIR_MAX, player.air + dt * AIR_REFILL_RATE);
+  }
+  // Every frame, not only when the breath moves: the row also shows while the
+  // eyes are merely under water, and the painter skips a frame that changed
+  // no bubble.
+  paintAir();
 }
 
 let starveTimer = 0;

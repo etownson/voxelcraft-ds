@@ -134,6 +134,21 @@ export const LAVA_DAMAGE_INTERVAL = 0.5;
 export const BURN_SECONDS = 8;
 export const BURN_DAMAGE = 1;
 export const BURN_INTERVAL = 1;
+/**
+ * Breath, on Minecraft's Java clock. The eyes under water spend one tick of air
+ * a tick, so a full lung is 300 ticks: fifteen seconds. Once it is gone the
+ * counter keeps falling for another second, then the body takes two points
+ * (a heart) and the counter starts again from empty, so the first bite lands
+ * at sixteen seconds and one follows every second after. Drowning walks past
+ * armour and costs no exhaustion, the same as starving. Out of the water the
+ * lung fills four ticks a tick: empty to full in 3.75 seconds.
+ */
+export const AIR_MAX = 15;
+export const DROWN_INTERVAL = 1;
+export const DROWN_DAMAGE = 2;
+export const AIR_REFILL_RATE = 4;
+/** Bubbles in the air row, one per a tenth of the lung, as in Minecraft. */
+export const AIR_BUBBLES = 10;
 /** Seconds a furnace runs on one lava bucket: a hundred smelts, as in Minecraft. */
 export const LAVA_BUCKET_BURN = 1000;
 /**

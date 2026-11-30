@@ -17,7 +17,7 @@
  */
 
 import * as THREE from 'three';
-import { EYE_HEIGHT, EXHAUSTION, EXHAUSTION_THRESHOLD, clamp } from './config.js';
+import { AIR_MAX, EYE_HEIGHT, EXHAUSTION, EXHAUSTION_THRESHOLD, clamp } from './config.js';
 import { camera } from './render.js';
 
 export const player = {
@@ -35,6 +35,11 @@ export const player = {
    * the full burn while anything of the body is in lava and put out by water.
    */
   fireTime: 0,
+  /**
+   * Seconds of breath left, AIR_MAX when full. It runs down while the eyes are
+   * under water and dips to minus DROWN_INTERVAL before each drowning bite.
+   */
+  air: AIR_MAX,
   sprinting: false,
   health: 20,
   maxHealth: 20,
@@ -127,6 +132,17 @@ export function setHungerPainter(paint) { hungerPainter = paint; }
  */
 export function paintHunger() {
   hungerPainter();
+}
+
+/* The air row is drawn the same way: the body says when breath moved and
+   never names a bubble. */
+let airPainter = () => {};
+
+export function setAirPainter(paint) { airPainter = paint; }
+
+/** Redraws the air row after breath has moved. */
+export function paintAir() {
+  airPainter();
 }
 
 /* The hearts are that picture's twin: the same shape, a different bar, and the

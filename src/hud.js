@@ -33,7 +33,7 @@ import {
   mergeStackInto, packedSlotCount, stackDurability, stacksMergeable
 } from './blocks.js';
 import { markWorldDirty, world } from './chunks.js';
-import { CHUNK_SIZE, HUNGER_MAX, clamp } from './config.js';
+import { AIR_BUBBLES, AIR_MAX, CHUNK_SIZE, HUNGER_MAX, clamp } from './config.js';
 import {
   FURNACE_FUEL, FURNACE_FUELS, FURNACE_INPUT, FURNACE_OUTPUT, SMELTING_RECIPES, furnaceHasWork
 } from './containers.js';
@@ -83,6 +83,7 @@ const hotbarEl = document.getElementById('hotbar');
 const healthEl = document.getElementById('health');
 const armorEl = document.getElementById('armor');
 export const hungerBarEl = document.getElementById('hunger');
+const airEl = document.getElementById('air');
 const essenceEl = document.getElementById('essence');
 const essenceCountEl = document.getElementById('essence-count');
 const toastEl = document.getElementById('item-toast');
@@ -196,6 +197,33 @@ export function renderArmorBar() {
   }
 }
 
+/* What the air row last showed, so a frame that moves breath by a sliver
+   touches no element unless a bubble actually changed. */
+let airShown = '';
+
+/**
+ * Ten bubbles above the food bar, there only while the eyes are under water
+ * or the lung is still filling. Minecraft's own counting: a bubble is whole
+ * while more than two ticks of its tenth are left, and the one being spent
+ * shows as popping for those last two ticks.
+ */
+export function renderAir() {
+  const visible = !player.dead && (player.headInWater || player.air < AIR_MAX);
+  const ticks = Math.max(0, player.air) * 20;
+  const maxTicks = AIR_MAX * 20;
+  const full = visible ? Math.max(0, Math.ceil((ticks - 2) * AIR_BUBBLES / maxTicks)) : 0;
+  const popping = visible ? Math.ceil(ticks * AIR_BUBBLES / maxTicks) - full : 0;
+  const key = visible + ':' + full + ':' + popping;
+  if (key === airShown) return;
+  airShown = key;
+  airEl.classList.toggle('hidden', !visible);
+  const bubbles = airEl.children;
+  for (let i = 0; i < bubbles.length; i++) {
+    bubbles[i].classList.toggle('gone', i >= full + popping);
+    bubbles[i].classList.toggle('pop', i >= full && i < full + popping);
+  }
+}
+
 export function renderHunger() {
   const points = clamp(player.hunger, 0, HUNGER_MAX);
   const haunches = hungerBarEl.children;
@@ -240,6 +268,14 @@ for (let i = 0; i < ARMOR_BAR_SHIELDS; i++) {
   armorEl.appendChild(shield);
 }
 renderArmorBar();
+
+/** Ten bubbles, spent from the left as Minecraft spends them. */
+for (let i = 0; i < AIR_BUBBLES; i++) {
+  const bubble = document.createElement('span');
+  bubble.className = 'bubble';
+  airEl.appendChild(bubble);
+}
+renderAir();
 
 /** Ten haunches, one per two food points, eaten from the right. */
 for (let i = 0; i < HUNGER_MAX / 2; i++) {
