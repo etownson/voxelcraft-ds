@@ -1333,7 +1333,7 @@ another. Holding the button on lit TNT with the torch still in hand only swings 
 
 **The explosive arrow** (beacon 3) is the bow's answer to a crowd. It flies like any arrow and
 hits what it strikes for the bow's damage, then bursts where it lands, on a mob or on a block:
-a blast of power 2 (four blocks' reach, ten at the heart) that hurts and shoves every mob in
+a blast of power 2 (four blocks' reach, 24 at the heart and half that two blocks out) that hurts and shoves every mob in
 reach and nothing else. It breaks no blocks and hurts no player, the archer included, and it is
 spent either way. The bow looses an explosive arrow only while a stack of them sits in the
 hotbar; otherwise it looses a plain arrow from anywhere in the pack. Keeping them in the pack is

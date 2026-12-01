@@ -56,11 +56,13 @@ const ARROW_STEP = 0.25;
 
 /**
  * The explosive arrow's burst: a blast of power 2, so it reaches 4 blocks,
- * ten at its heart. It hurts mobs and nothing else: no crater, and no blow to
- * any player, the archer included.
+ * 24 at its heart and half that two blocks out. It hurts mobs and nothing
+ * else: no crater, and no blow to any player, the archer included. It rose
+ * from 10 with the bows, so the burst still clears the pack round the mob
+ * a 26-to-54 arrow has just struck rather than only scratching it.
  */
 const BURST_POWER = 2;
-const BURST_DAMAGE = 10;
+const BURST_DAMAGE = 24;
 
 /** The arrow kinds the bow looses. */
 export const PLAIN_ARROW = 'arrow';
