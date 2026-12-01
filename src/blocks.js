@@ -847,6 +847,12 @@ const ENCHANTED_ARMOR_DEFENSE = {
   iron: [5, 12, 8, 5],
   diamond: [7, 16, 12, 7]
 };
+/**
+ * Respiration on the enchanted helmets, one level per tier as the defence
+ * climbs: I, II and III, Minecraft's whole range. Level L makes the lung last
+ * L + 1 times as long (see `updateBreath` in health.js). Plain helmets have none.
+ */
+const ENCHANTED_HELMET_RESPIRATION = { leather: 1, iron: 2, diamond: 3 };
 const ENCHANTED_ARROW_DAMAGE = { wood: 13, iron: 17, diamond: 21 };
 const ENCHANTED_PREFIX = 'enchanted_';
 
@@ -881,7 +887,8 @@ for (const [tier, bow] of Object.entries(BOW_TIERS)) {
 for (const tier of Object.keys(ARMOR_MATERIALS)) {
   ARMOR_PIECES.forEach((piece, index) => {
     defineEnchanted(ITEMS.get(tier + '_' + piece.piece), {
-      defense: ENCHANTED_ARMOR_DEFENSE[tier][index]
+      defense: ENCHANTED_ARMOR_DEFENSE[tier][index],
+      ...(piece.slot === 'head' ? { respiration: ENCHANTED_HELMET_RESPIRATION[tier] } : {})
     });
   });
 }

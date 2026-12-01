@@ -56,7 +56,7 @@ import {
 import { hideMiningFeedback } from './interaction.js';
 import {
   HOTBAR_SIZE, INVENTORY_SIZE, addItemToInventory, armorDefense, armorSlots, currentSlot,
-  equipSlotFor, inventory, selectSlot
+  equipSlotFor, inventory, selectSlot, wornRespiration
 } from './inventory.js';
 import { mobs } from './mob.js';
 import { player } from './player.js';
@@ -607,7 +607,11 @@ function buildArmorColumn() {
   const summary = document.createElement('div');
   summary.className = 'armor-summary';
   const points = armorDefense();
-  summary.textContent = points > 0 ? points + ' defence' : '';
+  const respiration = wornRespiration();
+  const parts = [];
+  if (points > 0) parts.push(points + ' defence');
+  if (respiration > 0) parts.push('Respiration ' + ['I', 'II', 'III'][respiration - 1]);
+  summary.textContent = parts.join(' \u00b7 ');
 
   column.append(label, grid, summary);
   return column;

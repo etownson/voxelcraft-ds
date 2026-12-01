@@ -32,7 +32,8 @@ import {
 import { triggerHeldSwing } from './held.js';
 import { tryPlaceSelectedBlock } from './interaction.js';
 import {
-  armorAbsorbed, armorDefense, consumeSelectedItem, getSelectedStack, wearArmour
+  armorAbsorbed, armorDefense, consumeSelectedItem, getSelectedStack, wearArmour,
+  wornRespiration
 } from './inventory.js';
 import {
   addExhaustion, clearDamage, fadeDamage, flashDamage, paintAir, paintHealth, paintHunger, player
@@ -205,11 +206,16 @@ export function updateBurning(dt) {
  * keeps counting down past zero; at minus one second the body takes a heart
  * and the count starts again from zero. A bite the hurt cooldown turned away
  * is tried again next frame, as lava's is, so a mob cannot buy a free breath.
+ *
+ * An enchanted helmet's Respiration slows the whole clock, the countdown past
+ * zero included. Minecraft skips a tick's loss with chance L / (L + 1); this
+ * drains at the steady average, dt / (L + 1), so level III is a minute of air
+ * and four seconds between hits, with no dice in the strict snapshot.
  */
 export function updateBreath(dt) {
   if (dt <= 0 || player.dead) return;
   if (player.headInWater) {
-    player.air -= dt;
+    player.air -= dt / (1 + wornRespiration());
     if (player.air <= -DROWN_INTERVAL) {
       player.air = -DROWN_INTERVAL;
       if (damagePlayer(DROWN_DAMAGE, 'drown') && !player.dead) player.air = 0;

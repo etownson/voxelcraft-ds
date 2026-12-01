@@ -1011,7 +1011,14 @@ Only the eyes count: a swimmer with their head above the surface breathes, howev
 deep the rest is. A hit the hurt cooldown turns away is retried the next frame, as
 lava's is. Ten bubbles sit above the food bar while the eyes are under water or the
 lung is still filling, anchored on the right and spent from the left, with Minecraft's
-popping bubble for the last two ticks of each tenth. There is no Respiration or water
+popping bubble for the last two ticks of each tenth.
+
+An enchanted helmet's Respiration (I leather, II iron, III diamond; see Enchanting)
+slows the whole clock, the countdown past empty included: level L drains the lung at
+1 / (L + 1) the rate. Minecraft skips each tick's loss with chance L / (L + 1); this
+takes its average without the dice, so the snapshot stays deterministic. Level I is
+30 s of air and a hit every 2 s, II is 45 s and 3 s, III is 60 s and 4 s. Refill, the
+damage and breathing's freedom from helmet wear are unchanged. There is no water
 breathing yet. Death message: "You drowned." The breath left is saved as the player's
 `air`, written only while the lung is short, and respawning fills it.
 
@@ -1099,9 +1106,14 @@ Enchanted numbers:
 | Tool mining speed | 3.0 | 5.0 | 7.0 | 10.0 | — |
 | Tool attack damage field | 3.0 | 4.0 | 6.0 | 8.0 | — |
 | Defence (H/C/L/B) | — | — | 5 / 12 / 8 / 5 | 7 / 16 / 12 / 7 | 3 / 8 / 5 / 3 |
+| Respiration (helmet) | — | — | II | III | I |
 
 A full enchanted diamond set is the 42 points the armour formula is scaled to, so it
 blocks what full diamond blocks in Minecraft.
+
+Respiration comes with the enchanted helmet, one level per tier, since the table makes
+one enchanted twin rather than offering a choice; see Breath for what it does. The
+armour summary on the inventory screen names the level worn.
 
 ## Doors and beds
 

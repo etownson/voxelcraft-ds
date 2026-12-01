@@ -72,6 +72,13 @@ export function armorDefense() {
   return total;
 }
 
+/** The Respiration level of the worn helmet: 0 without an enchanted one. */
+export function wornRespiration() {
+  const stack = armorSlots[ARMOR_SLOTS.indexOf('head')];
+  const item = stack ? ITEMS.get(stack.id) : null;
+  return (item && item.respiration) || 0;
+}
+
 /**
  * Puts a stack on, swapping with whatever is already worn in that slot. The
  * incoming stack replaces the worn one in place; the caller gets back anything
