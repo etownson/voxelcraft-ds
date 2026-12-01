@@ -436,9 +436,12 @@ Terrain content:
 - Ore veins, embedded in stone and placed deterministically from the seed, biased to
   deep rock and commonly exposed on cave walls:
   - Coal: veins of 3–8, from y=4 up to near the surface
-  - Iron: veins of 2–6, deeper-biased
-  - Diamond: veins of 2–5, only between y=4 and y=26, most near the bottom — the
-    diamond tier comes after the furnace, not around it
+  - Iron: 13 veins of 2–6 per chunk, between y=4 and y=64, deeper-biased. The cap
+    sits under most of the ground so veins land in rock rather than air or soil,
+    which keeps iron common in the layers people mine
+  - Diamond: 3 veins of 2–5 per chunk, only between y=4 and y=26, most near the
+    bottom — the diamond tier comes after the furnace, not around it, and even in
+    the deep band iron outnumbers it about three to one
 
 ## Block types
 

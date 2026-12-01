@@ -310,16 +310,19 @@ function generateOres(chunk) {
     carveOreVein(chunk, coalRand, B.COAL_ORE, size, 4, WORLD_HEIGHT - 8);
   }
 
+  // Iron stops at y=64: above that most veins would start in air or soil and
+  // leave nothing, so the cap packs them into the rock people actually mine.
   const ironRand = chunkRandom(chunk.cx, chunk.cz, ORE_SALT_IRON);
-  for (let vein = 0; vein < 8; vein++) {
+  for (let vein = 0; vein < 13; vein++) {
     const size = 2 + Math.floor(ironRand() * 5);
-    carveOreVein(chunk, ironRand, B.IRON_ORE, size, 4, WORLD_HEIGHT - 8, true);
+    carveOreVein(chunk, ironRand, B.IRON_ORE, size, 4, 64, true);
   }
 
   // Diamonds only form in the deep rock, and the bias keeps most veins near
-  // the bottom of the world so they stay a reward for digging.
+  // the bottom of the world so they stay a reward for digging. They are kept
+  // well below iron's count even there, so the diamond tier stays the rarer one.
   const diamondRand = chunkRandom(chunk.cx, chunk.cz, ORE_SALT_DIAMOND);
-  for (let vein = 0; vein < 6; vein++) {
+  for (let vein = 0; vein < 3; vein++) {
     const size = 2 + Math.floor(diamondRand() * 4);
     carveOreVein(chunk, diamondRand, B.DIAMOND_ORE, size, 4, 26, true);
   }
