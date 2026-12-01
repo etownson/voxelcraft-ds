@@ -18,7 +18,7 @@ import {
   currentTarget, hideCrack, rayDirection, raycastFluidSource, showCrack, updateTarget
 } from './aim.js';
 import {
-  playBreakSound, playDoorSound, playFillBucketSound, playHoeTillSound, playMiningHitSound,
+  playBedSound, playBreakSound, playDoorSound, playFillBucketSound, playHoeTillSound, playMiningHitSound,
   playPlaceSound, playPourBucketSound, playToolBreakSound
 } from './audio.js';
 import {
@@ -826,7 +826,7 @@ function useBed(x, y, z) {
   }
 
   interactionView.placeSpawn(footX, footZ);
-  playDoorSound(x + 0.5, y + 0.5, z + 0.5);
+  playBedSound(x + 0.5, y + 0.5, z + 0.5);
 
   if (isNight() && !sleeping) {
     sleepThroughNight();

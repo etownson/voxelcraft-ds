@@ -1822,6 +1822,38 @@ export function playDoorSound(x, y, z) {
 }
 
 /**
+ * Lying down on a bed to claim the spawn: the soft give of blankets, a snow
+ * footstep pitched well down so its crunch turns to cloth, and under it a
+ * quiet rising fifth that says the respawn has moved here. The door creak it
+ * replaces read as opening something rather than settling into it.
+ */
+export function playBedSound(x, y, z) {
+  if (!audioSample('footstep_snow', {
+    x, y, z, volume: 0.36, range: 12, priority: 1,
+    pitch: 0.72 + Math.random() * 0.06
+  })) {
+    playMaterialNoise('leaves', x, y, z, {
+      pitch: 0.5 + Math.random() * 0.06,
+      volume: 0.3,
+      durationScale: 1.6,
+      range: 12
+    });
+  }
+  if (!audioCtx) return false;
+  audioTone({
+    type: 'sine', from: 523, to: 523, duration: 0.16,
+    now: audioCtx.currentTime + 0.12,
+    volume: 0.04, bus: 'ui', priority: 0
+  });
+  audioTone({
+    type: 'sine', from: 784, to: 784, duration: 0.26,
+    now: audioCtx.currentTime + 0.26,
+    volume: 0.04, bus: 'ui', priority: 0
+  });
+  return !audioMuted;
+}
+
+/**
  * The dry snip of fleece giving way: a wooden contact pushed well above its
  * usual pitch, brief and light.
  */
@@ -2428,6 +2460,8 @@ export function playSound(name, options = {}) {
       return playToolBreakSound();
     case 'door':
       return playDoorSound(x, y, z);
+    case 'bed':
+      return playBedSound(x, y, z);
     case 'shear':
       return playShearSound(x, y, z);
     case 'bucketfill':
