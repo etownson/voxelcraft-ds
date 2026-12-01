@@ -1173,6 +1173,13 @@ function nothingPasses() {
 
 /** Minecraft's creeper: power 3, so a blast reaches 6 blocks to hurt. */
 const CREEPER_BLAST_POWER = 3;
+/**
+ * The creeper's blow to other mobs at point blank, before the ground's
+ * difficulty: Minecraft's own 7 × 2 × power. The walker's 14 would leave a
+ * whole zombie standing; this one kills a fresh one out to about 3 blocks and
+ * hurts out to 6, so luring a creeper into a crowd clears it.
+ */
+const CREEPER_MOB_BLAST_DAMAGE = 42;
 /** How far each blast ray moves per step, and what the step itself costs. */
 const BLAST_STEP = 0.3;
 const BLAST_STEP_DECAY = 0.225;
@@ -1271,6 +1278,12 @@ let tntCaught = null;
 export function setTntCatcher(fn) { tntCaught = fn; }
 
 function explodeCreeper(mob) {
+  // Dead before the blast, so it does not take its own blow. It still pays its
+  // essence, as a kill would; the gunpowder is only for a kill.
+  mob.dead = true;
+  mob.group.visible = false;
+  dropMobEssence(mob, null);
+  const scale = (mob.attack ?? mob.def.damage) / mob.def.damage;
   explode(mob.pos.x, mob.pos.y + 0.75, mob.pos.z, {
     // The crater is measured from the creeper's feet, as Minecraft's is, so
     // about half the rays go into the ground it stands on.
@@ -1279,10 +1292,12 @@ function explodeCreeper(mob) {
     // The blast carries the difficulty of the ground the creeper was bred on,
     // the same way its health does: `mob.attack` is the def's 14 scaled up.
     damage: mob.attack ?? mob.def.damage,
+    // Every mob in reach takes it too, enemies included; a kill pays its
+    // essence where it falls, for whoever runs over it.
+    hurtMobs: true,
+    mobDamage: CREEPER_MOB_BLAST_DAMAGE * scale,
     cause: 'creeper'
   });
-  mob.dead = true;
-  mob.group.visible = false;
 }
 
 /**
@@ -1297,12 +1312,13 @@ function explodeCreeper(mob) {
  * - `breakBlocks` (default true): open a crater at all.
  * - `hurtWalkers` (default true): hurt and shove players.
  * - `hurtMobs` (default false): hurt and shove mobs too; a kill pays `owner`.
+ * - `mobDamage`: the blow to mobs at point blank (default `damage`).
  * - `reach`: how far the blow carries (default twice the power).
  */
 export function explode(cx, cy, cz, options) {
   const {
     power, damage, cause, floorY = cy, owner = null,
-    breakBlocks = true, hurtWalkers = true, hurtMobs = false
+    breakBlocks = true, hurtWalkers = true, hurtMobs = false, mobDamage = damage
   } = options;
   const reach = options.reach ?? power * 2;
   // Who the blast can see is settled before it opens the crater, so the wall
@@ -1416,7 +1432,7 @@ export function explode(cx, cy, cz, options) {
   for (const [mob, [distance, exposure]] of mobExposures) {
     if (exposure <= 0) continue;
     const impact = (1 - distance / reach) * exposure;
-    const hit = Math.round(damage * impact);
+    const hit = Math.round(mobDamage * impact);
     if (hit <= 0) continue;
     const knock = 6 * impact;
     const dx = mob.pos.x - cx;

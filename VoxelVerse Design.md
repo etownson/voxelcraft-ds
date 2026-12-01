@@ -1268,8 +1268,13 @@ Population is a budget:
   from a grid over the player's body to the blast that nothing solid cuts (leaves
   count as solid here), measured before the crater opens; a player fully behind a
   wall takes no damage and no knockback. A creeper sealed too tight suffocates
-  before it lights. A creeper killed before it blows drops 0–2 gunpowder, the only
-  source of it; one that blows leaves nothing but its crater
+  before it lights. The blast hurts every other mob in reach too, enemies included,
+  on the same falloff and cover but with a heavier blow, Minecraft's 42 at point blank
+  (scaled by the creeper's ground like its 14), so it kills a fresh zombie out to about
+  3 blocks: luring a creeper into a crowd is the first area attack a player has. A mob
+  it kills drops its loot and essence where it falls. A creeper pays its essence
+  whether it is killed or blows itself up, but only one killed before it blows drops
+  0–2 gunpowder, the only source of it
 - Hostile mobs burn under open sky at dawn (sheltered in darkness they stay) and keep
   giving up and vanishing on a roll — 25% every 5 s once idle and 32+ blocks away in
   three dimensions — so a cave under the player's base cannot hold the entire hostile
@@ -1317,8 +1322,9 @@ The night grows with the mission. Before beacon 2 a hostile spawn is a creeper 1
 a torch in hand and it lights: it hisses and flashes white like a creeper, and after the
 creeper's own 1.55 s fuse it goes off as a creeper does. The blast is the same one at the same
 power 3, fourteen at point blank, with the same crater rules: every block it breaks drops, so
-a row of charges is how a player quarries stone. Unlike a creeper's, TNT's blast hurts mobs
-too, on the same falloff and cover as players, and a kill pays whoever lit it. The block stays
+a row of charges is how a player quarries stone. TNT's blast hurts mobs too, on the same
+falloff and cover as players but at the walker's fourteen rather than a creeper's heavier blow
+to mobs, and a kill pays whoever lit it. The block stays
 TNT while the fuse burns, so mining it away puts the charge out and a save taken mid-fuse keeps
 it unlit rather than losing it. A blast that reaches another TNT lights it instead of breaking
 it, on Minecraft's short, uneven 0.5–1.5 s fuse, so charges set side by side go off one after
