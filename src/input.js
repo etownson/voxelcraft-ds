@@ -38,7 +38,7 @@ import {
 } from './config.js';
 import { damagePlayer, respawnPlayer, tryUseSelectedItem } from './health.js';
 import { triggerHeldSwing } from './held.js';
-import { hideMiningFeedback } from './interaction.js';
+import { hideMiningFeedback, tryIgniteTarget } from './interaction.js';
 import { applyLook, exhaustForMovement, player, turnPlayer, view } from './player.js';
 import { camera, renderer } from './render.js';
 import { say } from './say.js';
@@ -822,8 +822,9 @@ document.addEventListener('mousedown', (event) => {
     updateTarget();
     updateMobTarget();
     // Shears snip rather than strike, and the attack button is no exception:
-    // a player who means to hit an animal has anything else in hand.
-    swingAtMob();
+    // a player who means to hit an animal has anything else in hand. With no
+    // mob in reach, a torch held to TNT lights it.
+    if (!swingAtMob()) tryIgniteTarget();
     if (fallbackControls) {
       fallbackLooking = true;
       fallbackDragMoved = false;
@@ -1250,7 +1251,7 @@ function beginPadMining() {
   triggerHeldSwing();
   updateTarget();
   updateMobTarget();
-  swingAtMob();
+  if (!swingAtMob()) tryIgniteTarget();
 }
 
 /** Shared dispatch so real presses and the debug API behave identically. */

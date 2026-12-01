@@ -650,6 +650,28 @@ const MATERIAL_ICON_PAINTERS = {
     px(1, 13, '#aab4c2', 1, 2);
     px(3, 14, '#aab4c2', 1, 1);
   },
+  explosive_arrow(px) {
+    // The arrow again, with a red charge lashed behind its tip.
+    MATERIAL_ICON_PAINTERS.arrow(px);
+    px(8, 5, '#c42c20', 3, 3);
+    px(9, 5, '#e85a44', 1, 1);
+    px(8, 6, '#ece4d0', 3, 1);
+    px(11, 4, '#3a2a22', 1, 1);
+  },
+  gunpowder(px) {
+    // A small grey heap of grains, darker at the foot, a few loose specks.
+    px(6, 6, '#8a8a8e', 4, 1);
+    px(5, 7, '#7a7a80', 6, 2);
+    px(4, 9, '#6c6c72', 8, 2);
+    px(3, 11, '#5a5a60', 10, 2);
+    px(6, 7, '#a6a6aa', 2, 1);
+    px(5, 9, '#9a9aa0', 1, 1);
+    px(9, 10, '#48484e', 1, 1);
+    px(7, 11, '#9a9aa0', 1, 1);
+    px(2, 13, '#6c6c72', 1, 1);
+    px(13, 12, '#6c6c72', 1, 1);
+    px(11, 6, '#7a7a80', 1, 1);
+  },
   bucket(px) {
     // An iron pail: a wire handle arched over the rim, the body easing in
     // towards a narrower foot, shine down the left where the light lands.

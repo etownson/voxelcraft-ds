@@ -245,6 +245,7 @@ Crafting table (3×3) recipes:
 | Leather boots         |
 | Wood bow              |
 | Arrow ×4              |
+| TNT                   |
 
 The bow is three sticks bent into the arc with three strings down the open side, mirrored
 either way. An arrow is a chip of cobblestone over a stick over a feather; Minecraft tips
@@ -253,6 +254,10 @@ it with flint, and this world has no gravel to knap it from.
 Lighting beacon 2 also wakes spiders. They join the night's hostiles and are the only
 source of string, so the bow has to be hunted for before it can be made. See Archery and
 the night's newcomers.
+
+TNT is Minecraft's: five gunpowder in an X with four sand in the gaps. Gunpowder comes only
+from creepers killed before they blow, 0–2 each, so a handful of charges is a few nights'
+work. See TNT and the explosive arrow.
 
 ### Beacon 3
 
@@ -278,8 +283,12 @@ Crafting table (3×3) recipes:
 | Iron leggings   |
 | Iron boots      |
 | Iron bow        |
+| Explosive Arrow ×4 |
 
 The iron bow is the wood bow's arc with iron ingots in place of the sticks.
+
+The explosive arrow is four arrows in a plus round a TNT, which makes four: a quarter of a
+charge on each. See TNT and the explosive arrow.
 
 Lighting beacon 3 also arms the night: skeleton archers join the hostiles. See Archery
 and the night's newcomers.
@@ -470,6 +479,7 @@ and a runtime assertion enforces that each block sits at its own id.
 | 56–61 | Lava flow/fall levels 1–3 each | Every rank glows at 15 like the source |
 | 62 | Obsidian | What a lava source hardens into; hardness 50, needs a diamond pickaxe |
 | 63 | Enchanting Table | One-slot block entity that enchants and mends gear; hardness 2.5, needs a pickaxe |
+| 64 | TNT | Lit by a torch's left click or a blast; see TNT and the explosive arrow |
 
 Grass grows on surface terrain in grassy biomes; dirt underlies the surface layers;
 stone fills the deep rock and mountains. Water and bedrock are never placed or mined by
@@ -623,6 +633,7 @@ block's correct tool in italics:
 | Ladder | 0.4 | 0.4 | *axe* | — | Ladder |
 | Obsidian | 50 | 1200 | *pickaxe* | 4 (diamond) | Obsidian |
 | Enchanting Table | 2.5 | 1200 | *pickaxe* | 1 (wood) | Enchanting Table |
+| TNT | 0 | 0 (a blast lights it instead) | — | — | TNT |
 | Bedrock | ∞ | ∞ | — | — | never breaks |
 
 Between blocks, a held click does not chain at full speed: once a block gives way the
@@ -1257,7 +1268,8 @@ Population is a budget:
   from a grid over the player's body to the blast that nothing solid cuts (leaves
   count as solid here), measured before the crater opens; a player fully behind a
   wall takes no damage and no knockback. A creeper sealed too tight suffocates
-  before it lights
+  before it lights. A creeper killed before it blows drops 0–2 gunpowder, the only
+  source of it; one that blows leaves nothing but its crater
 - Hostile mobs burn under open sky at dawn (sheltered in darkness they stay) and keep
   giving up and vanishing on a roll — 25% every 5 s once idle and 32+ blocks away in
   three dimensions — so a cave under the player's base cannot hold the entire hostile
@@ -1298,6 +1310,33 @@ The night grows with the mission. Before beacon 2 a hostile spawn is a creeper 1
 **Skeleton archers** (beacon 3). 20 health. Within 24 blocks a skeleton holds its distance instead of closing it: it walks in from beyond 13 blocks, backs away inside 6, and in between circles the walker, changing side every few seconds. With a clear line of sight within 18 blocks it looses an arrow about every 2.2 seconds. The arrow aims high by the drop its flight will take and wobbles a little, and hits for 3 before difficulty scaling. Skeletons burn in sunlight like zombies. A skeleton drops 0–2 arrows, and its arrows that miss stick where they land and are gone after four seconds.
 
 **The bow.** Hold the use button (right click, or the left trigger) to draw, and let go to shoot. A full draw takes a second. A full draw shoots an arrow at 42 blocks a second, and a partial draw shoots slower and weaker in proportion. There are three bows: wood (beacon 2) hits for 10 at full draw, iron (beacon 3) for 14 and diamond (beacon 4) for 18, the same steps as the sword ladder from stone up. A draw under a tenth of the way lets go without shooting. Each shot spends one arrow from anywhere in the pack and one of the bow's uses: 384 for wood (Minecraft's), 768 for iron and 1536 for diamond. Without arrows the bow says so. Arrows fall under gravity. The walker's arrows that miss land as an arrow item to pick up again, and one that hits is spent. The bow mines nothing and swings in melee like any tierless tool. Without pointer lock the right button is the look drag, so a right click there shoots a full draw at once.
+
+## TNT and the explosive arrow
+
+**TNT** (beacon 2) is a block that breaks at a touch and comes away whole. Left click it with
+a torch in hand and it lights: it hisses and flashes white like a creeper, and after the
+creeper's own 1.55 s fuse it goes off as a creeper does. The blast is the same one at the same
+power 3, fourteen at point blank, with the same crater rules: every block it breaks drops, so
+a row of charges is how a player quarries stone. Unlike a creeper's, TNT's blast hurts mobs
+too, on the same falloff and cover as players, and a kill pays whoever lit it. The block stays
+TNT while the fuse burns, so mining it away puts the charge out and a save taken mid-fuse keeps
+it unlit rather than losing it. A blast that reaches another TNT lights it instead of breaking
+it, on Minecraft's short, uneven 0.5–1.5 s fuse, so charges set side by side go off one after
+another. Holding the button on lit TNT with the torch still in hand only swings at it.
+
+**The explosive arrow** (beacon 3) is the bow's answer to a crowd. It flies like any arrow and
+hits what it strikes for the bow's damage, then bursts where it lands, on a mob or on a block:
+a blast of power 2 (four blocks' reach, ten at the heart) that hurts and shoves every mob in
+reach and nothing else. It breaks no blocks and hurts no player, the archer included, and it is
+spent either way. The bow looses an explosive arrow only while a stack of them sits in the
+hotbar; otherwise it looses a plain arrow from anywhere in the pack. Keeping them in the pack is
+how a player saves them for a crowd rather than a lone zombie.
+
+In co-op the host runs every charge. A guest's torch click asks the host to light it, the host
+tells every guest of each charge it lights so the hiss and flash play everywhere, and the crater
+arrives with the host's block edits. An explosive arrow bursts in the browser of whoever shot it,
+as all their arrows hit there; a guest's burst reaches the host as one hit per mob, each under
+the guest's cap, and the others see the flash.
 
 ## Block changes and persistence
 
@@ -1723,6 +1762,7 @@ repository and the page:
     src/intro.js        the first-spawn scene: black, beam glimmers, flash, focus, bars
     src/combat.js       the crosshair's mob ray, swings and shearing
     src/mob.js          animals, hostiles, spawning, explosions
+    src/tnt.js          lit TNT: fuses, the flash, the blast through a seam
     src/fx.js           particles, embers, ambient sound
     src/held.js         the held-item view model
     src/audio.js        the sound bank and its mixer
@@ -1786,7 +1826,8 @@ water (`waterFlowCheck` — six rigs replayed in a shadow map, which fails if th
 settlement rule is broken), mobs (`mobs`, `mobInfo`,
 `spawnPassive`, `spawnHostile`, `spawnReport` with caps and refusal tallies), archery
 (`loose(seconds)` draws the bow in hand that long and lets go, `arrows()` lists what is
-in the air or stuck), time and
+in the air or stuck and of which kind), TNT (`ignite(x, y, z)` lights a charge as a torch
+would, `tnt()` lists those burning), time and
 simulation (`setTime`, `setTimeScale`, `tick`, `simulate(seconds, input)`), screens and
 the shelf (`screen`, `openGive`, `giveList`), the mission tour (`visitBeacon(stop)`,
 `beaconTour(direction)`, `tourStop()`), the main menu (`menuState()` — open, page,

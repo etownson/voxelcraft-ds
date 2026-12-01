@@ -189,6 +189,19 @@ export const RECIPES = [
     id: 'arrows', pattern: ['C', 'S', 'F'],
     key: { C: 'cobblestone', S: 'stick', F: 'feather' },
     unlockedBy: 2, result: { id: 'arrow', count: 4 }
+  },
+  {
+    // Minecraft's TNT: five gunpowder in an X with sand in the gaps. The
+    // gunpowder only comes from creepers killed before they blow.
+    id: 'tnt', pattern: ['GSG', 'SGS', 'GSG'], key: { G: 'gunpowder', S: 'sand' },
+    unlockedBy: 2, result: { id: 'tnt', count: 1 }
+  },
+  {
+    // Four arrows round a TNT make four explosive arrows: a quarter of a
+    // charge on each, enough to burst among a crowd without breaking ground.
+    id: 'explosive_arrows', pattern: ['.A.', 'ATA', '.A.'],
+    key: { A: 'arrow', T: 'tnt' },
+    unlockedBy: 3, result: { id: 'explosive_arrow', count: 4 }
   }
 ];
 

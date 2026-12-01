@@ -24,8 +24,10 @@ import { EYE_HEIGHT, PLAYER_HALF_WIDTH, PLAYER_HEIGHT } from './config.js';
 import { spawnItemDrop } from './drops.js';
 import { spawnBurstParticles } from './fx.js';
 import { wearHeldTool } from './interaction.js';
-import { countInventoryItem, getSelectedStack, removeInventoryItem } from './inventory.js';
-import { damageMob, mobs } from './mob.js';
+import {
+  countInventoryItem, getSelectedStack, hotbarHolds, removeInventoryItem
+} from './inventory.js';
+import { damageMob, explode, explosionEffectsAt, mobs } from './mob.js';
 import { aimOrigin, player } from './player.js';
 import { camera, scene } from './render.js';
 import { say } from './say.js';
@@ -52,14 +54,29 @@ const STUCK_SECONDS = 4;
 /** The longest step an arrow takes between hit tests, so none tunnels through a mob. */
 const ARROW_STEP = 0.25;
 
+/**
+ * The explosive arrow's burst: a blast of power 2, so it reaches 4 blocks,
+ * ten at its heart. It hurts mobs and nothing else: no crater, and no blow to
+ * any player, the archer included.
+ */
+const BURST_POWER = 2;
+const BURST_DAMAGE = 10;
+
+/** The arrow kinds the bow looses. */
+export const PLAIN_ARROW = 'arrow';
+export const EXPLOSIVE_ARROW = 'explosive_arrow';
+
 let hurtWalker = null;
 let arrowLoosed = null;
+let arrowBurst = null;
 
 /** The page says who an arrow that hits the walker hurts, and how. In co-op it
- *  also hears of every arrow loosed here, so the other players see it fly. */
+ *  also hears of every arrow loosed here, so the other players see it fly, and
+ *  of every burst, so they see that too. */
 export function setArcheryWorld(host) {
   hurtWalker = host.hurt;
   arrowLoosed = host.loosed ?? null;
+  arrowBurst = host.burst ?? null;
 }
 
 /* Arrows another browser loosed, flown here so they can be seen. One a player
@@ -77,10 +94,18 @@ const fletchGeometry = new THREE.BoxGeometry(0.16, 0.02, 0.14);
 const shaftMaterial = new THREE.MeshLambertMaterial({ color: 0x8a6030 });
 const tipMaterial = new THREE.MeshLambertMaterial({ color: 0x7c7c84 });
 const fletchMaterial = new THREE.MeshLambertMaterial({ color: 0xe8ecf2 });
+const chargeGeometry = new THREE.BoxGeometry(0.14, 0.14, 0.18);
+const chargeMaterial = new THREE.MeshLambertMaterial({ color: 0xc42c20 });
 const FORWARD = new THREE.Vector3(0, 0, 1);
 
-function createArrowMesh() {
+function createArrowMesh(kind) {
   const group = new THREE.Group();
+  if (kind === EXPLOSIVE_ARROW) {
+    // The charge lashed behind the tip, so an explosive arrow reads in flight.
+    const charge = new THREE.Mesh(chargeGeometry, chargeMaterial);
+    charge.position.z = 0.18;
+    group.add(charge);
+  }
   group.add(new THREE.Mesh(shaftGeometry, shaftMaterial));
   const tip = new THREE.Mesh(tipGeometry, tipMaterial);
   tip.position.z = 0.33;
@@ -98,13 +123,14 @@ function createArrowMesh() {
  * strike mobs and the mobs' strike the walker, and neither ever hits the one
  * who loosed it.
  */
-export function launchArrow(x, y, z, vx, vy, vz, damage, from = 'walker') {
-  const mesh = createArrowMesh();
+export function launchArrow(x, y, z, vx, vy, vz, damage, from = 'walker', kind = PLAIN_ARROW) {
+  const mesh = createArrowMesh(kind);
   const arrow = {
     pos: new THREE.Vector3(x, y, z),
     vel: new THREE.Vector3(vx, vy, vz),
     damage,
     from,
+    kind,
     age: 0,
     stuck: false,
     stuckTime: 0,
@@ -114,7 +140,7 @@ export function launchArrow(x, y, z, vx, vy, vz, damage, from = 'walker') {
   scene.add(mesh);
   arrows.push(arrow);
   if (arrowLoosed && from !== REMOTE_PLAYER_ARROW && from !== REMOTE_MOB_ARROW) {
-    arrowLoosed(x, y, z, vx, vy, vz, damage, from === 'walker');
+    arrowLoosed(x, y, z, vx, vy, vz, damage, from === 'walker', kind);
   }
   return arrow;
 }
@@ -198,6 +224,21 @@ function strikeMob(arrow, mob) {
   const speed = Math.hypot(arrow.vel.x, arrow.vel.z) || 1;
   damageMob(mob, arrow.damage, (arrow.vel.x / speed) * 3, (arrow.vel.z / speed) * 3);
   playArrowHit(arrow.pos.x, arrow.pos.y, arrow.pos.z);
+  if (arrow.kind === EXPLOSIVE_ARROW) burstAt(arrow.pos.x, arrow.pos.y, arrow.pos.z);
+}
+
+/** An explosive arrow goes off here: every mob in reach takes the burst. */
+function burstAt(x, y, z) {
+  explode(x, y, z, {
+    power: BURST_POWER, damage: BURST_DAMAGE, cause: 'arrow',
+    breakBlocks: false, hurtWalkers: false, hurtMobs: true
+  });
+  if (arrowBurst) arrowBurst(x, y, z);
+}
+
+/** Someone else's explosive arrow went off: the flash and the bang, no blow. */
+export function showArrowBurst(x, y, z) {
+  explosionEffectsAt(x, y, z);
 }
 
 function strikeWalker(arrow) {
@@ -245,10 +286,7 @@ function flyArrow(arrow, dt) {
     const nx = arrow.pos.x + dx;
     const ny = arrow.pos.y + dy;
     const nz = arrow.pos.z + dz;
-    if (arrowBlocked(nx, ny, nz)) {
-      landArrow(arrow);
-      return arrow.from !== 'walker';
-    }
+    if (arrowBlocked(nx, ny, nz)) return landArrow(arrow);
     arrow.pos.set(nx, ny, nz);
   }
 
@@ -264,16 +302,25 @@ function flyArrow(arrow, dt) {
 function landArrow(arrow) {
   playArrowHit(arrow.pos.x, arrow.pos.y, arrow.pos.z);
   spawnBurstParticles(arrow.pos.x, arrow.pos.y, arrow.pos.z, 0x9a7a52, 3, 1.2);
+  const back = arrow.vel.clone().normalize().multiplyScalar(0.3);
+  if (arrow.kind === EXPLOSIVE_ARROW) {
+    // Spent where it lands, its burst on the near face of the block. Another
+    // player's goes off in their browser, which says so.
+    if (arrow.from === 'walker') {
+      burstAt(arrow.pos.x - back.x, arrow.pos.y - back.y, arrow.pos.z - back.z);
+    }
+    return false;
+  }
   if (arrow.from === 'walker') {
-    const back = arrow.vel.clone().normalize().multiplyScalar(0.3);
     spawnItemDrop(
       'arrow', 1, arrow.pos.x - back.x, arrow.pos.y - back.y, arrow.pos.z - back.z, false
     );
-    return;
+    return false;
   }
   arrow.stuck = true;
   arrow.stuckTime = 0;
   orientArrow(arrow);
+  return true;
 }
 
 /* ---------- The walker's bow ---------- */
@@ -309,14 +356,25 @@ export function drawnArrowFlight() {
 }
 
 /**
- * The use button coming down. With a bow in hand and an arrow in the pack it
+ * Which arrow the bow would loose now: an explosive one while a stack sits in
+ * the hotbar, otherwise a plain one from anywhere in the pack, or null when
+ * there is neither. Moving the explosive arrows out of the hotbar is how a
+ * player keeps them for a crowd.
+ */
+export function nockedArrow() {
+  if (hotbarHolds(EXPLOSIVE_ARROW)) return EXPLOSIVE_ARROW;
+  return countInventoryItem(PLAIN_ARROW) > 0 ? PLAIN_ARROW : null;
+}
+
+/**
+ * The use button coming down. With a bow in hand and an arrow to nock it
  * starts the draw; with a bow and no arrows it says so. Anything else in hand
  * is not this layer's business, and the answer is false.
  */
 export function beginBowDraw() {
   if (!holdingBow()) return false;
   if (player.dead || !aimAllowed()) return true;
-  if (countInventoryItem('arrow') <= 0) {
+  if (!nockedArrow()) {
     say('No arrows');
     return true;
   }
@@ -343,7 +401,8 @@ export function releaseBowDraw(options = {}) {
 
 function loose(power) {
   const bow = heldBow();
-  if (removeInventoryItem('arrow', 1) <= 0) return false;
+  const kind = nockedArrow();
+  if (!kind || removeInventoryItem(kind, 1) <= 0) return false;
   const fullDamage = (bow && bow.arrowDamage) || BOW_DAMAGE;
   const origin = aimOrigin();
   const direction = new THREE.Vector3();
@@ -353,7 +412,7 @@ function loose(power) {
     origin.x + direction.x * 0.4, origin.y + direction.y * 0.4 - 0.08, origin.z + direction.z * 0.4,
     direction.x * speed, direction.y * speed, direction.z * speed,
     Math.max(1, Math.round(fullDamage * power)),
-    'walker'
+    'walker', kind
   );
   playBowShot(origin.x, origin.y, origin.z, power, true);
   wearHeldTool(1);

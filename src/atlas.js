@@ -30,6 +30,8 @@ TILE_ORDER.push('beacon_side', 'beacon_top', 'beacon_side_lit', 'beacon_top_lit'
 TILE_ORDER.push('lava', 'obsidian');
 // The enchanting table's top and sides, after everything else for the same reason.
 TILE_ORDER.push('enchanting_top', 'enchanting_side');
+// TNT's three faces, last again.
+TILE_ORDER.push('tnt_top', 'tnt_side', 'tnt_bottom');
 
 export const TILES = Object.create(null);
 TILE_ORDER.forEach((name, index) => { TILES[name] = index; });
@@ -946,6 +948,44 @@ function generateAtlas() {
       }
     }
     for (let x = 1; x < 16; x += 3) paint(x, 2, ENCHANT_GLINT[(rand() * 3) | 0]);
+  };
+
+  // TNT: red paper sides round a pale label band, a top of packed sticks
+  // with the fuse in the middle, and a plain red underside.
+  const TNT_RED = [196, 44, 32];
+  painters.tnt_side = (paint, rand) => {
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const seam = x % 4 === 3 ? -24 : 0;
+        paint(x, y, vary(rand, [TNT_RED[0] + seam, TNT_RED[1] + seam / 3, TNT_RED[2]], 8));
+      }
+    }
+    for (let y = 6; y < 10; y++) {
+      for (let x = 0; x < 16; x++) paint(x, y, vary(rand, [232, 226, 210], 6));
+    }
+    // A stencilled mark on the band: three dark dashes.
+    for (const x0 of [3, 7, 11]) {
+      for (let x = x0; x < x0 + 2; x++) {
+        paint(x, 7, vary(rand, [40, 34, 32], 4));
+        paint(x, 8, vary(rand, [40, 34, 32], 4));
+      }
+    }
+  };
+  painters.tnt_top = (paint, rand) => {
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const ring = (x % 5 === 0 || y % 5 === 0) ? -36 : 0;
+        paint(x, y, vary(rand, [TNT_RED[0] + ring, TNT_RED[1] + ring / 3, TNT_RED[2]], 8));
+      }
+    }
+    for (let y = 6; y < 10; y++) {
+      for (let x = 6; x < 10; x++) paint(x, y, vary(rand, [210, 200, 180], 6));
+    }
+    paint(7, 7, [40, 34, 32]);
+    paint(8, 8, [40, 34, 32]);
+  };
+  painters.tnt_bottom = (paint, rand) => {
+    pixelNoise(paint, rand, [TNT_RED[0] - 30, TNT_RED[1] - 8, TNT_RED[2]], 8);
   };
 
   for (const name of TILE_ORDER) {

@@ -43,7 +43,9 @@
  */
 
 import * as THREE from 'three';
-import { REMOTE_MOB_ARROW, REMOTE_PLAYER_ARROW, launchArrow } from './archery.js';
+import {
+  EXPLOSIVE_ARROW, PLAIN_ARROW, REMOTE_MOB_ARROW, REMOTE_PLAYER_ARROW, launchArrow, showArrowBurst
+} from './archery.js';
 import { BLOCKS, createBlockEntity } from './blocks.js';
 import { acceptRemoteBeacon } from './beacons.js';
 import { markWorldDirty, setBlockEditListener, withEditsSilenced, world } from './chunks.js';
@@ -60,6 +62,7 @@ import {
 } from './remote-players.js';
 import { SAVE_SCHEMA, serializeSharedWorld, stackFromRecord, stackToRecord } from './save.js';
 import { dayTime, setDayTime } from './sky.js';
+import { igniteTnt, setTntAuthority, showLitTnt } from './tnt.js';
 
 const POSE_SECONDS = 1 / 12;
 const MOB_SECONDS = 0.1;
@@ -295,7 +298,25 @@ function install() {
     if (!d.w && !fromMob) return;
     const [x, y, z, vx, vy, vz] = d.p;
     launchArrow(x, y, z, vx, vy, vz, Number(d.d) || 0,
-      fromMob ? REMOTE_MOB_ARROW : REMOTE_PLAYER_ARROW);
+      fromMob ? REMOTE_MOB_ARROW : REMOTE_PLAYER_ARROW,
+      d.k === EXPLOSIVE_ARROW ? EXPLOSIVE_ARROW : PLAIN_ARROW);
+  });
+  // Another player's explosive arrow went off in their browser: the flash and
+  // the bang here too. What it hurt, it already told the host.
+  on('burst', (d) => {
+    if (Array.isArray(d) && d.length === 3 && d.every(Number.isFinite)) showArrowBurst(d[0], d[1], d[2]);
+  });
+  // A guest's torch held to TNT: the host lights it, and the kills are theirs.
+  on('ignite', (d, from) => {
+    if (!net.isHost() || !d || ![d.x, d.y, d.z].every(Number.isInteger)) return;
+    igniteTnt(d.x, d.y, d.z, { owner: from });
+  });
+  // The host lit a charge: the hiss and the flash here; the crater follows
+  // with the host's block edits.
+  on('lit', (d, from) => {
+    if (!net.isGuest() || from !== net.hostId() || !d) return;
+    if (![d.x, d.y, d.z].every(Number.isInteger) || !Number.isFinite(d.f)) return;
+    showLitTnt(d.x, d.y, d.z, d.f);
   });
   // Only the host lights beacons; anyone else's word for one is not taken.
   on('beacon', (d, from) => {
@@ -361,6 +382,7 @@ export async function joinHostWorld(code, name) {
   setMobAuthority((mob, amount, knockX, knockZ) => {
     net.sendToHost('hit', { id: mob.netId, a: amount, kx: knockX, kz: knockZ });
   });
+  setTntAuthority((x, y, z) => net.sendToHost('ignite', { x, y, z }));
   setStatus('Looking for the host of room ' + code + '…', false);
   try {
     await net.joinRoom(code, name);
@@ -402,6 +424,7 @@ function failJoin(reason) {
   pendingWhileBooting.length = 0;
   setMobSpawning(true);
   setMobAuthority(null);
+  setTntAuthority(null);
   return null;
 }
 
@@ -655,13 +678,25 @@ export function announceExplosion(x, y, z) {
 }
 
 /** An arrow loosed here, by this walker or by one of the host's mobs. */
-export function announceArrow(x, y, z, vx, vy, vz, damage, byWalker) {
+export function announceArrow(x, y, z, vx, vy, vz, damage, byWalker, kind = PLAIN_ARROW) {
   if (!net.inRoom()) return;
   net.send('arrow', {
     p: [x, y, z, vx, vy, vz].map(round2),
     d: damage,
-    w: byWalker
+    w: byWalker,
+    k: kind
   });
+}
+
+/* An explosive arrow went off here. The host's burst already goes out as a
+   'boom' with every other blast, so only a guest's needs saying. */
+export function announceArrowBurst(x, y, z) {
+  if (net.inRoom() && !net.isHost()) net.send('burst', [x, y, z].map(round2));
+}
+
+/** The host lit a charge: every guest shows it burning. */
+export function announceTntLit(x, y, z, fuse) {
+  if (net.isHost()) net.send('lit', { x, y, z, f: round2(fuse) });
 }
 
 export function announceBeacon(index) {

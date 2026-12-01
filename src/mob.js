@@ -271,7 +271,9 @@ export const MOB_DEFS = {
     // The creeper's "attack" is the explosion at the end of its fuse: the
     // 14 is full strength at point blank, and the falloff rides beside it.
     damage: 14, essence: { min: 3, max: 5 },
-    drops: []
+    // Gunpowder, for TNT. Only a kill pays it: a creeper that blows leaves
+    // nothing but its crater.
+    drops: [{ id: 'gunpowder', min: 0, max: 2 }]
   },
   // Spiders join the night once beacon 2 is lit, and they are where string
   // comes from. Wide and low, quick, and they climb any wall they run into.
@@ -1231,12 +1233,21 @@ function blastCells(cx, cy, cz, power) {
  * takes part of it. Measured before the crater opens, as Minecraft does.
  */
 function blastExposure(cx, cy, cz, walker) {
+  return blastExposureOfBox(
+    cx, cy, cz,
+    walker.pos.x - PLAYER_HALF_WIDTH, walker.pos.y, walker.pos.z - PLAYER_HALF_WIDTH,
+    PLAYER_HALF_WIDTH * 2, PLAYER_HEIGHT
+  );
+}
+
+/** The same measure for any upright box: a mob's, when a blast is meant for them. */
+function blastExposureOfBox(cx, cy, cz, boxX, boxY, boxZ, boxWidth, boxHeight) {
   const inset = 0.05;
-  const width = PLAYER_HALF_WIDTH * 2 - inset * 2;
-  const height = PLAYER_HEIGHT - inset * 2;
-  const minX = walker.pos.x - PLAYER_HALF_WIDTH + inset;
-  const minY = walker.pos.y + inset;
-  const minZ = walker.pos.z - PLAYER_HALF_WIDTH + inset;
+  const width = boxWidth - inset * 2;
+  const height = boxHeight - inset * 2;
+  const minX = boxX + inset;
+  const minY = boxY + inset;
+  const minZ = boxZ + inset;
   let open = 0;
   let total = 0;
   for (let a = 0; a <= 2; a++) {
@@ -1253,17 +1264,70 @@ function blastExposure(cx, cy, cz, walker) {
   return open / total;
 }
 
+/* What a blast does to a TNT block it reaches: tnt.js lights it on a short
+   fuse rather than the crater breaking it, so charges set side by side go off
+   one after another. With nothing registered the TNT simply breaks. */
+let tntCaught = null;
+export function setTntCatcher(fn) { tntCaught = fn; }
+
 function explodeCreeper(mob) {
-  const cx = mob.pos.x;
-  const cy = mob.pos.y + 0.75;
-  const cz = mob.pos.z;
-  const reach = CREEPER_BLAST_POWER * 2;
+  explode(mob.pos.x, mob.pos.y + 0.75, mob.pos.z, {
+    // The crater is measured from the creeper's feet, as Minecraft's is, so
+    // about half the rays go into the ground it stands on.
+    floorY: mob.pos.y,
+    power: CREEPER_BLAST_POWER,
+    // The blast carries the difficulty of the ground the creeper was bred on,
+    // the same way its health does: `mob.attack` is the def's 14 scaled up.
+    damage: mob.attack ?? mob.def.damage,
+    cause: 'creeper'
+  });
+  mob.dead = true;
+  mob.group.visible = false;
+}
+
+/**
+ * A blast at (cx, cy, cz), Minecraft's rules: the crater from `blastCells`,
+ * every block it breaks dropped, and a blow to everyone in reach scaled by
+ * distance and by how much of them the blast can see. The creeper's, TNT's
+ * and the explosive arrow's are all this one.
+ *
+ * - `floorY`: where the crater is measured from (default `cy`).
+ * - `damage`: the blow at point blank, before distance and cover.
+ * - `cause`: what a death by it is put down to.
+ * - `breakBlocks` (default true): open a crater at all.
+ * - `hurtWalkers` (default true): hurt and shove players.
+ * - `hurtMobs` (default false): hurt and shove mobs too; a kill pays `owner`.
+ * - `reach`: how far the blow carries (default twice the power).
+ */
+export function explode(cx, cy, cz, options) {
+  const {
+    power, damage, cause, floorY = cy, owner = null,
+    breakBlocks = true, hurtWalkers = true, hurtMobs = false
+  } = options;
+  const reach = options.reach ?? power * 2;
   // Who the blast can see is settled before it opens the crater, so the wall
   // that shielded someone still counts even though the blast then breaks it.
   const exposures = new Map();
-  for (const walker of walkerList()) {
-    const distance = Math.hypot(walker.pos.x - cx, walker.pos.y + 0.9 - cy, walker.pos.z - cz);
-    if (distance < reach) exposures.set(walker, blastExposure(cx, cy, cz, walker));
+  if (hurtWalkers) {
+    for (const walker of walkerList()) {
+      const distance = Math.hypot(walker.pos.x - cx, walker.pos.y + 0.9 - cy, walker.pos.z - cz);
+      if (distance < reach) exposures.set(walker, blastExposure(cx, cy, cz, walker));
+    }
+  }
+  const mobExposures = new Map();
+  if (hurtMobs) {
+    for (const mob of mobs) {
+      if (mob.dead) continue;
+      const half = mob.def.width / 2;
+      const distance = Math.hypot(
+        mob.pos.x - cx, mob.pos.y + mob.def.height / 2 - cy, mob.pos.z - cz
+      );
+      if (distance >= reach) continue;
+      mobExposures.set(mob, [distance, blastExposureOfBox(
+        cx, cy, cz, mob.pos.x - half, mob.pos.y, mob.pos.z - half,
+        mob.def.width, mob.def.height
+      )]);
+    }
   }
 
   const edits = [];
@@ -1273,10 +1337,15 @@ function explodeCreeper(mob) {
   // One door spread over two cells should only pay out its item once.
   const blastDoors = new Set();
 
-  // The crater is measured from the creeper's feet, as Minecraft's is, so
-  // about half the rays go into the ground it stands on.
-  for (const [x, y, z] of blastCells(cx, mob.pos.y, cz, CREEPER_BLAST_POWER)) {
-    const block = BLOCKS[world.getBlock(x, y, z)];
+  const cells = breakBlocks ? blastCells(cx, floorY, cz, power) : [];
+  for (const [x, y, z] of cells) {
+    const id = world.getBlock(x, y, z);
+    // TNT in the crater is lit, not broken.
+    if (id === B.TNT && tntCaught) {
+      tntCaught(x, y, z, owner);
+      continue;
+    }
+    const block = BLOCKS[id];
     // A furnace or chest caught in the blast empties its contents first,
     // so what was kept inside is not simply deleted.
     if (block.blockEntity) spillContents(x, y, z);
@@ -1321,7 +1390,7 @@ function explodeCreeper(mob) {
   if (mobExploded) mobExploded(cx, cy, cz);
 
   // Everyone close enough feels it, not only the walker the creeper wanted.
-  for (const walker of walkerList()) {
+  for (const walker of hurtWalkers ? walkerList() : []) {
     const playerCx = walker.pos.x;
     const playerCy = walker.pos.y + 0.9;
     const playerCz = walker.pos.z;
@@ -1332,9 +1401,7 @@ function explodeCreeper(mob) {
     // How hard it lands: close and in the open is the whole blow, and every
     // line a wall cuts takes its share off, knockback and damage alike.
     const impact = (1 - distance / reach) * exposure;
-    // The blast carries the difficulty of the ground the creeper was bred on,
-    // the same way its health does: `mob.attack` is the def's 14 scaled up.
-    const damage = Math.round((mob.attack ?? mob.def.damage) * impact);
+    const hit = Math.round(damage * impact);
     const knock = 8 * impact;
     if (distance > 0.01) {
       walker.vel.x += ((playerCx - cx) / distance) * knock;
@@ -1342,11 +1409,26 @@ function explodeCreeper(mob) {
       walker.vel.y += 4.5 * impact;
       walker.onGround = false;
     }
-    hurtWalker(damage, 'creeper', walker);
+    hurtWalker(hit, cause, walker);
   }
 
-  mob.dead = true;
-  mob.group.visible = false;
+  // Mobs take the same blow on the same terms, and a kill is the owner's.
+  for (const [mob, [distance, exposure]] of mobExposures) {
+    if (exposure <= 0) continue;
+    const impact = (1 - distance / reach) * exposure;
+    const hit = Math.round(damage * impact);
+    if (hit <= 0) continue;
+    const knock = 6 * impact;
+    const dx = mob.pos.x - cx;
+    const dz = mob.pos.z - cz;
+    const flat = Math.hypot(dx, dz);
+    damageMob(
+      mob, hit,
+      flat > 0.01 ? (dx / flat) * knock : 0,
+      flat > 0.01 ? (dz / flat) * knock : 0,
+      { by: owner }
+    );
+  }
 }
 
 /** The flash, smoke and bang of a blast, without the blast. */

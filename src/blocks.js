@@ -384,6 +384,17 @@ BLOCKS.push({
   drops: [{ item: 'enchanting_table', min: 1, max: 1 }], placeable: true
 });
 
+// TNT comes with beacon 2: five gunpowder from creepers round four sand. It
+// breaks at a touch and comes away whole, as Minecraft's does. A left click
+// with a torch lights it, and a blast that reaches it lights it too rather
+// than breaking it; tnt.js runs the fuse.
+BLOCKS.push({
+  id: B.TNT, key: 'tnt', name: 'TNT',
+  tiles: { top: 'tnt_top', bottom: 'tnt_bottom', side: 'tnt_side' },
+  solid: true, opaque: true, hardness: 0,
+  drops: [{ item: 'tnt', min: 1, max: 1 }], placeable: true
+});
+
 /**
  * How much of a blast each block soaks up, Minecraft's own blast resistance
  * numbers. Every ray of an explosion pays `(resistance + 0.3) * 0.3` for each
@@ -585,6 +596,12 @@ for (const [tier, bow] of Object.entries(BOW_TIERS)) {
   });
 }
 defineItem({ id: 'arrow', name: 'Arrow', kind: 'material', stack: 64 });
+// Gunpowder is what a creeper leaves when it is killed before it blows; it
+// goes into TNT. The explosive arrow (beacon 3) is four arrows round a TNT,
+// and bursts where it lands, hurting every mob nearby but breaking nothing.
+// The bow looses one only while a stack sits in the hotbar.
+defineItem({ id: 'gunpowder', name: 'Gunpowder', kind: 'material', stack: 64 });
+defineItem({ id: 'explosive_arrow', name: 'Explosive Arrow', kind: 'material', stack: 64 });
 
 // A bucket is the one item that carries something with it. Minecraft stacks
 // empty buckets sixteen and never stacks a full one, so the two states are two

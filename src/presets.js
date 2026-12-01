@@ -29,14 +29,20 @@ const armour = (tier) => ['helmet', 'chestplate', 'leggings', 'boots'].map((piec
    spiders to make one. */
 const KIT_AFTER_TWO = [['bow', 1], ['arrow', 32], ['bucket', 1], ['bread', 8], ['wheat_seeds', 8]];
 
+/* TNT arrives with beacon 2 too, and its gunpowder is what creepers drop, so
+   a few nights' kills buy a handful of charges. The explosive arrow is beacon
+   3's, so it waits for stage 4. */
+const TNT_AFTER_TWO = [['tnt', 4], ['gunpowder', 6]];
+const TNT_AFTER_THREE = [...TNT_AFTER_TWO, ['explosive_arrow', 8]];
+
 const KITS = {
   // Lit within minutes of landing: the recipes have just arrived, and all the
   // walker has is what they punched out of a tree on the way.
   1: { pack: [['log', 6]], armour: [] },
   2: { pack: [...tools('wood'), ...BASE_KIT], armour: [] },
-  3: { pack: [...tools('stone'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8]], armour: armour('leather') },
-  4: { pack: [...tools('iron'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8], ['diamond', 3]], armour: armour('iron') },
-  5: { pack: [...tools('diamond'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8]], armour: armour('diamond') }
+  3: { pack: [...tools('stone'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8], ...TNT_AFTER_TWO], armour: armour('leather') },
+  4: { pack: [...tools('iron'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8], ['diamond', 3], ...TNT_AFTER_THREE], armour: armour('iron') },
+  5: { pack: [...tools('diamond'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8], ...TNT_AFTER_THREE], armour: armour('diamond') }
 };
 
 /** The kit for a walker who has just lit beacon `stage` (1 to 5), or null. */

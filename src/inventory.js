@@ -205,6 +205,14 @@ export function removeInventoryItem(itemId, count = 1) {
   return taken;
 }
 
+/** Whether any of the nine hotbar slots holds this item. */
+export function hotbarHolds(itemId) {
+  for (let i = 0; i < HOTBAR_SIZE; i++) {
+    if (inventory[i] && inventory[i].id === itemId) return true;
+  }
+  return false;
+}
+
 export function countInventoryItem(itemId) {
   let total = 0;
   for (const slot of inventory) {

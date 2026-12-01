@@ -321,7 +321,9 @@ export const B = Object.freeze({
   OBSIDIAN: 62,
   // The enchanting table rides a one-slot block entity, the way the furnace
   // and the chest ride theirs.
-  ENCHANTING_TABLE: 63
+  ENCHANTING_TABLE: 63,
+  // TNT, which a torch lights and a blast sets off in turn (see tnt.js).
+  TNT: 64
 });
 
 /* ---------- Beacons and the walk out from SP0 ---------- */

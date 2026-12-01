@@ -134,6 +134,10 @@ import { DEFAULT_WORLD_ID, activeWorld, registerWorldKey, worldKey } from './wor
  * Drowning rides schema 8 too. `player.air` is the breath left in seconds,
  * written only while it is below a full lung, so a save without it is a
  * player with a full lung, which every save before drowning was.
+ *
+ * Gunpowder, TNT (a block, id 64) and the explosive arrow ride schema 8 as
+ * well: new ids and nothing else. A lit charge is not saved; its block stays
+ * TNT until it blows, so a save taken mid-fuse holds an unlit TNT.
  */
 export const SAVE_KEY = 'voxelcraft:world:v7';
 export const LEGACY_SAVE_KEYS = [

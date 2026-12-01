@@ -46,6 +46,7 @@ import { addExhaustion, aimOrigin, player } from './player.js';
 import { camera } from './render.js';
 import { applyDayNight, isNight, setDayTime } from './sky.js';
 import { tryLightBeacon } from './beacons.js';
+import { igniteTnt } from './tnt.js';
 
 /* The layer that uses a block with what is in hand is the one that has to say
    something back to the player, and everything it says belongs to whoever is
@@ -290,6 +291,16 @@ function breakBlockAt(x, y, z, id, canHarvest = true) {
   return true;
 }
 
+/**
+ * The attack button coming down on TNT with a torch in hand lights it. True
+ * when it did, so the press does nothing else.
+ */
+export function tryIgniteTarget() {
+  if (!currentTarget || currentTarget.id !== B.TNT) return false;
+  if (getSelectedStack()?.id !== 'torch') return false;
+  return igniteTnt(currentTarget.x, currentTarget.y, currentTarget.z);
+}
+
 export function updateMining(dt, held) {
   // The gap after a block gives way runs out whether or not the button is
   // still held, so letting go in the middle of it never banks free progress.
@@ -302,6 +313,12 @@ export function updateMining(dt, held) {
 
   const target = currentTarget;
   const block = BLOCKS[target.id];
+  // A torch held to TNT lights it (tryIgniteTarget) rather than picking it
+  // up, so holding the button on afterwards just swings at it.
+  if (target.id === B.TNT && getSelectedStack()?.id === 'torch') {
+    hideMiningFeedback();
+    return;
+  }
   if (!block.breakable || !isFinite(block.hardness)) {
     // Unbreakable blocks never crack, but swinging at them still thuds.
     startMiningOn(target);

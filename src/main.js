@@ -28,8 +28,8 @@ import {
   setArcheryWorld, updateArchery
 } from './archery.js';
 import {
-  announceArrow, announceBeacon, announceDropCount, announceDropGone, announceExplosion,
-  announceMobKilled, announceSleep, announceToss, claimDrop, coopMenuHolders, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
+  announceArrow, announceArrowBurst, announceBeacon, announceDropCount, announceDropGone, announceExplosion,
+  announceMobKilled, announceSleep, announceTntLit, announceToss, claimDrop, coopMenuHolders, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
   isCoopGuest, isCoopHost, isRemoteWalker, joinHostWorld, leaveCoop, sendEssence, sendLoot, setCoopView,
   shareEssence, startHosting,
   updateCoop
@@ -123,11 +123,15 @@ import {
 } from './inventory.js';
 import {
   HOSTILE_CAP, MOB_SPAWN_MAX_RADIUS, MOB_SPAWN_MIN_RADIUS, mobCap, passiveCap,
-  PASSIVE_SPAWN_RADIUS, countMobs, damageMob, herdRollReady, hostileSpawnTally, mobs, setMobWorld, sightClear, spawnMob,
+  PASSIVE_SPAWN_RADIUS, countMobs, damageMob, explode, herdRollReady, hostileSpawnTally, mobs, setMobWorld,
+  setTntCatcher, sightClear, spawnMob,
   trySpawnHostile, trySpawnPassive, updateMobs, zeroSpawnTally
 } from './mob.js';
 import { markMenuWorldEntered, menuState, padMenuTick, paintMenuCoop, paintMenuMission, setMenuActions } from './menu.js';
 import { makeRoomCode, normalizeRoomCode, roomCode } from './net.js';
+import {
+  TNT_BLAST_DAMAGE, TNT_BLAST_POWER, igniteTnt, litTnt, setTntExploder, setTntLitAnnouncer, updateTnt
+} from './tnt.js';
 import {
   PACING_BASE, flushPacing, forgetPacing, loadPacing, markPacingAssisted, notePacingDeath,
   notePacingEssence, notePacingEssenceFaded, notePacingHostileDeath, notePacingSleep, pacingReport,
@@ -485,8 +489,19 @@ setMobWorld({
 /* An arrow that finds the walker hurts them the way a bite does. */
 setArcheryWorld({
   hurt: (amount, cause) => damagePlayer(amount, cause),
-  loosed: announceArrow
+  loosed: announceArrow,
+  burst: announceArrowBurst
 });
+
+/* TNT: a lit charge goes off as the mob layer's blast, at a creeper's power,
+ * and that blast hurts mobs as well as players; a blast that reaches another
+ * TNT lights it on a short fuse. In co-op the host tells the guests of each
+ * charge it lights. */
+setTntExploder((x, y, z, owner) => explode(x, y, z, {
+  power: TNT_BLAST_POWER, damage: TNT_BLAST_DAMAGE, cause: 'tnt', hurtMobs: true, owner
+}));
+setTntCatcher((x, y, z, owner) => igniteTnt(x, y, z, { chained: true, owner }));
+setTntLitAnnouncer(announceTntLit);
 
 /* And for the block entities, whose whole idea of a screen is the one furnace
  * in front of the player: the screens name it when they have one and draw it,
@@ -702,6 +717,7 @@ setDeathView({
       fall: 'You fell too far.',
       zombie: 'A zombie got you.',
       creeper: 'A creeper found you.',
+      tnt: 'You were too close to the TNT.',
       spider: 'A spider got you.',
       skeleton: 'A skeleton shot you.',
       starving: 'You starved with nothing to eat.',
@@ -1412,8 +1428,17 @@ window.__voxelcraft = {
       vel: [arrow.vel.x, arrow.vel.y, arrow.vel.z],
       from: arrow.from === 'walker' ? 'walker' : arrow.from.type,
       damage: arrow.damage,
+      kind: arrow.kind,
       stuck: arrow.stuck
     }));
+  },
+  /** Light the TNT at a cell, as a torch held to it would. */
+  ignite(x, y, z) {
+    return igniteTnt(Math.floor(x), Math.floor(y), Math.floor(z));
+  },
+  /** Every lit charge and its fuse left. */
+  tnt() {
+    return litTnt();
   },
   mob() {
     const target = mobTarget();
@@ -2478,6 +2503,7 @@ window.__voxelcraft = {
       updateMobTarget();
       updateMining(dt, false);
       updateMobs(dt);
+      updateTnt(dt);
       updateArchery(dt);
       updateHealth(dt);
       updateBurning(dt);
@@ -2516,6 +2542,7 @@ window.__voxelcraft = {
       // there is no way to assert what the left button does while it is held.
       updateCombat(dt, isMiningHeld());
       updateMobs(dt);
+      updateTnt(dt);
       updateArchery(dt);
       updateHealth(dt);
       updateBurning(dt);
@@ -2724,7 +2751,7 @@ const PACING_ASSISTS = [
   'setTimeScale', 'tick', 'simulate', 'heal', 'setHealth', 'setHunger', 'setSaturation',
   'respawn', 'addMob', 'spawnHostile', 'spawnPassive', 'clearMobs', 'hurtMob',
   'clearInventory', 'setFurnaceSlots', 'setChestSlots', 'setCraftingGrid', 'growCrops',
-  'setBlock'
+  'setBlock', 'ignite'
 ];
 for (const name of PACING_ASSISTS) {
   const verb = window.__voxelcraft[name];
@@ -2822,6 +2849,9 @@ function animate(now) {
     }
     // A guest's mobs and crops are the host's: they arrive, they do not grow.
     if (!isCoopGuest()) updateMobs(dt);
+    // Every browser ticks its charges: the host's go off, a guest's are
+    // pictures of the host's and only flash.
+    updateTnt(dt);
     updateArchery(dt);
     if (!uiOpen) updateHeldItem(dt, heldFrame());
     updateHealth(dt);
