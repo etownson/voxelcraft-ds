@@ -54,6 +54,7 @@
       "ladder|ladder|0.4|axe||false|false|true|0",
       "obsidian|obsidian|50|pickaxe|4|true|true|false|0",
       "enchanting_table|enchanting_table|2.5|pickaxe|1|true|true|false|0",
+      "tnt|tnt|0|||true|true|false|0",
       "packed_chest||||||||",
       "coal||||||||",
       "charcoal||||||||",
@@ -79,6 +80,8 @@
       "iron_bow||||||||",
       "diamond_bow||||||||",
       "arrow||||||||",
+      "gunpowder||||||||",
+      "explosive_arrow||||||||",
       "bucket||||||||",
       "water_bucket||||||||",
       "lava_bucket||||||||",
@@ -213,6 +216,8 @@
       "diamond_bow=diamond_bowx1=.SX/S.X/.SX=4shut",
       "diamond_bow_alt=diamond_bowx1=XS./X.S/XS.=4shut",
       "arrows=arrowx4=C/S/F=2shut",
+      "tnt=tntx1=GSG/SGS/GSG=2shut",
+      "explosive_arrows=explosive_arrowx4=.A./ATA/.A.=3shut",
       "wood_pickaxe=wood_pickaxex1=XXX/.S./.S.=1shut",
       "wood_sword=wood_swordx1=X/X/S=1shut",
       "wood_axe=wood_axex1=XX/XS/.S=1shut",
@@ -269,7 +274,7 @@
       "purse:31+31->31",
       "lit:1",
       "journal:16",
-      "forward:4/59"
+      "forward:4/61"
     ],
     "crafting": [
       "planks:OK",
