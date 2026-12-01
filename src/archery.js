@@ -40,10 +40,10 @@ const BOW_MIN_POWER = 0.1;
 const BOW_ARROW_SPEED = 42;
 /**
  * A full draw's damage when the bow in hand somehow carries none of its own.
- * Every bow does: its `arrowDamage` in blocks.js, 10 for wood up to 21 for an
+ * Every bow does: its `arrowDamage` in blocks.js, 26 for wood up to 54 for an
  * enchanted diamond bow.
  */
-const BOW_DAMAGE = 10;
+const BOW_DAMAGE = 26;
 /** Minecraft's arrow falls at 20 blocks per second squared. */
 const ARROW_GRAVITY = 20;
 const ARROW_DRAG = 0.12;

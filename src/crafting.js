@@ -186,9 +186,11 @@ export const RECIPES = [
   {
     // Minecraft tips an arrow with flint, and this world has no gravel to
     // knap it from, so a chip of cobblestone stands in: tip, shaft, feather.
+    // Eight a craft, twice Minecraft's, so the bow's ammunition costs a
+    // feather for every eight shots rather than every four.
     id: 'arrows', pattern: ['C', 'S', 'F'],
     key: { C: 'cobblestone', S: 'stick', F: 'feather' },
-    unlockedBy: 2, result: { id: 'arrow', count: 4 }
+    unlockedBy: 2, result: { id: 'arrow', count: 8 }
   },
   {
     // Minecraft's TNT: five gunpowder in an X with sand in the gaps. The

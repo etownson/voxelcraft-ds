@@ -244,12 +244,13 @@ Crafting table (3×3) recipes:
 | Leather leggings      |
 | Leather boots         |
 | Wood bow              |
-| Arrow ×4              |
+| Arrow ×8              |
 | TNT                   |
 
 The bow is three sticks bent into the arc with three strings down the open side, mirrored
 either way. An arrow is a chip of cobblestone over a stick over a feather; Minecraft tips
-it with flint, and this world has no gravel to knap it from.
+it with flint, and this world has no gravel to knap it from. One craft makes eight, twice
+Minecraft's, so a feather fletches eight shots.
 
 Lighting beacon 2 also wakes spiders. They join the night's hostiles and are the only
 source of string, so the bow has to be hunted for before it can be made. See Archery and
@@ -1113,7 +1114,7 @@ Enchanted numbers:
 | Item | Wood | Stone | Iron | Diamond | Leather |
 | --- | --- | --- | --- | --- | --- |
 | Sword damage | 9 | 13 | 17 | 21 | — |
-| Bow damage (full draw) | 13 | — | 17 | 21 | — |
+| Bow damage (full draw) | 34 | — | 44 | 54 | — |
 | Tool mining speed | 3.0 | 5.0 | 7.0 | 10.0 | — |
 | Tool attack damage field | 3.0 | 4.0 | 6.0 | 8.0 | — |
 | Defence (H/C/L/B) | — | — | 5 / 12 / 8 / 5 | 7 / 16 / 12 / 7 | 3 / 8 / 5 / 3 |
@@ -1314,7 +1315,7 @@ The night grows with the mission. Before beacon 2 a hostile spawn is a creeper 1
 
 **Skeleton archers** (beacon 3). 20 health. Within 24 blocks a skeleton holds its distance instead of closing it: it walks in from beyond 13 blocks, backs away inside 6, and in between circles the walker, changing side every few seconds. With a clear line of sight within 18 blocks it looses an arrow about every 2.2 seconds. The arrow aims high by the drop its flight will take and wobbles a little, and hits for 3 before difficulty scaling. Skeletons burn in sunlight like zombies. A skeleton drops 0–2 arrows, and its arrows that miss stick where they land and are gone after four seconds.
 
-**The bow.** Hold the use button (right click, or the left trigger) to draw, and let go to shoot. A full draw takes a second. A full draw shoots an arrow at 42 blocks a second, and a partial draw shoots slower and weaker in proportion. There are three bows: wood (beacon 2) hits for 10 at full draw, iron (beacon 3) for 14 and diamond (beacon 4) for 18, the same steps as the sword ladder from stone up. A draw under a tenth of the way lets go without shooting. Each shot spends one arrow from anywhere in the pack and one of the bow's uses: 384 for wood (Minecraft's), 768 for iron and 1536 for diamond. Without arrows the bow says so. Arrows fall under gravity. The walker's arrows that miss land as an arrow item to pick up again, and one that hits is spent. The bow mines nothing and swings in melee like any tierless tool. Without pointer lock the right button is the look drag, so a right click there shoots a full draw at once.
+**The bow.** Hold the use button (right click, or the left trigger) to draw, and let go to shoot. A full draw takes a second. A full draw shoots an arrow at 42 blocks a second, and a partial draw shoots slower and weaker in proportion. There are three bows: wood (beacon 2) hits for 26 at full draw, iron (beacon 3) for 36 and diamond (beacon 4) for 46. A full draw is worth what the sword it stands beside (stone, iron, diamond: 10, 14, 18) deals over the same second at its 0.38-second swing, so the bow keeps pace with the sword second for second. What range costs is arrows, a second of standing still to draw, and a third ingot or diamond in the recipe, not damage. A draw under a tenth of the way lets go without shooting. Each shot spends one arrow from anywhere in the pack and one of the bow's uses: 384 for wood (Minecraft's), 768 for iron and 1536 for diamond. Without arrows the bow says so. Arrows fall under gravity. The walker's arrows that miss land as an arrow item to pick up again, and one that hits is spent. The bow mines nothing and swings in melee like any tierless tool. Without pointer lock the right button is the look drag, so a right click there shoots a full draw at once.
 
 ## TNT and the explosive arrow
 

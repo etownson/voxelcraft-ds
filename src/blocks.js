@@ -580,14 +580,16 @@ defineItem({ id: 'shears', name: 'Shears', kind: 'tool', tool: 'shears', stack: 
 // like the shears; one use is spent on every arrow loosed. The wood bow keeps
 // the id `bow` it had before there were three, because saves hold it, and its
 // 384 uses are Minecraft's. Iron (beacon 3) doubles that and diamond (beacon
-// 4) doubles it again. `arrowDamage` is a full draw's hit, the sword ladder's
-// own steps: 10, 14, 18. The bow's tier is for the icon and the enchanted
+// 4) doubles it again. `arrowDamage` is a full draw's hit, worth what the
+// sword a tier stands beside deals over the same second of swings (stone,
+// iron, diamond: 10, 14, 18 every 0.38 s), so 26, 36, 46. Range costs arrows
+// and a second of standing still, not damage. The bow's tier is for the icon and the enchanted
 // table; it gates no block, so the bows carry no `tierLevel`.
 defineItem({ id: 'string', name: 'String', kind: 'material', stack: 64 });
 export const BOW_TIERS = {
-  wood: { id: 'bow', name: 'Wood Bow', durability: 384, arrowDamage: 10 },
-  iron: { id: 'iron_bow', name: 'Iron Bow', durability: 768, arrowDamage: 14 },
-  diamond: { id: 'diamond_bow', name: 'Diamond Bow', durability: 1536, arrowDamage: 18 }
+  wood: { id: 'bow', name: 'Wood Bow', durability: 384, arrowDamage: 26 },
+  iron: { id: 'iron_bow', name: 'Iron Bow', durability: 768, arrowDamage: 36 },
+  diamond: { id: 'diamond_bow', name: 'Diamond Bow', durability: 1536, arrowDamage: 46 }
 };
 for (const [tier, bow] of Object.entries(BOW_TIERS)) {
   defineItem({
@@ -870,7 +872,7 @@ const ENCHANTED_ARMOR_DEFENSE = {
  * L + 1 times as long (see `updateBreath` in health.js). Plain helmets have none.
  */
 const ENCHANTED_HELMET_RESPIRATION = { leather: 1, iron: 2, diamond: 3 };
-const ENCHANTED_ARROW_DAMAGE = { wood: 13, iron: 17, diamond: 21 };
+const ENCHANTED_ARROW_DAMAGE = { wood: 34, iron: 44, diamond: 54 };
 const ENCHANTED_PREFIX = 'enchanted_';
 
 /** The enchanted twin of an item id, whether or not it exists. */
