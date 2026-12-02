@@ -168,6 +168,24 @@ Each time you activate a new beacon you receive a unique transmission carrying:
   arrow is the way. The walker can also save places
   of their own under a name and have the arrow follow those, or any beacon already lit
 
+#### Optional LLM-generated storylines (BYOK)
+
+By default every world plays the canonical transmissions written below. A player who wants
+a unique storyline for each playthrough can configure a Bring-Your-Own-Key LLM provider in
+**Settings → Story generator** (Google Gemini or any OpenAI-compatible endpoint, including
+local Ollama; credentials stay in browser-only settings and are never saved in worlds or
+shared in co-op).
+
+When **Unique storyline** is enabled on **Worlds → New world** (with an optional theme
+prompt), `src/story.js` generates a cohesive story bible, arrival transmission, and five
+fallback beacon drafts upfront. As each beacon is lit during play, a reactive request runs
+during the 2.4 s modem handshake, feeding the transmitter that leg's telemetry from
+`src/pacing.js` (time, nights, sleeps, deaths, kills, mining) while enforcing every
+mandatory survival signpost for that beacon. If offline, unconfigured, or timed out,
+playback falls back silently to the upfront draft (or canonical lines). Generated stories
+are saved as an optional `story` field on the world record (omitted for canonical worlds)
+and synced to co-op guests on join and on beacon activation.
+
 ### Beacon 1
 
 You understand the following from the transmission:
@@ -1908,7 +1926,10 @@ deaths and essence from kills, from ore and lost to fading. It also says whether
 debug verb, the give shelf, the essence grant, the time keys or the tour bent the
 run, and how many of each beacon's minutes were played on Normal; `resetPacing()`
 starts it over. `difficulty()` answers the world's difficulty setting and
-`setDifficulty('normal' | 'hard')` changes it, as the Settings button does. The log keeps its own record beside the save,
+`setDifficulty('normal' | 'hard')` changes it, as the Settings button does. `story()`
+reports the BYOK story generator's provider status and the active world's generated story
+bible (or `null` for the canonical story), and `setStory(record)` installs or clears a
+validated story record for testing. The log keeps its own record beside the save,
 never in it. `startAtBeacon(n)` is the stage preset for testers: the world becomes
 one where beacon n (1 to 5) has just been lit, with every beacon before it running,
 the kit a player would carry at that point (`src/presets.js`: wood tools at beacon

@@ -260,3 +260,22 @@ export function pacingReport() {
     beacons: rows
   };
 }
+
+/**
+ * Read-only summary of the leg ending at 0-based `beaconIndex` (0 = Beacon 1).
+ * Works whether called right when the beacon is lit (before updatePacing takes
+ * the mark) or after. Returns null if the leg began before pacing was tracking.
+ */
+export function legTelemetry(beaconIndex, difficulty = null) {
+  const from = record.fromBeacon ?? record.beacons;
+  const beaconNumber = beaconIndex + 1;
+  if (beaconNumber <= from) return null;
+  const endIndex = beaconNumber - from - 1;
+  const start = endIndex === 0 ? zeroCounters() : record.marks[endIndex - 1];
+  if (!start) return null;
+  const end = record.marks[endIndex] || record.counters;
+  return {
+    ...segmentBetween(start, end),
+    ...(difficulty ? { difficulty } : {})
+  };
+}

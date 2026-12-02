@@ -107,6 +107,10 @@ const coopView = {
   menuOpen: () => false,
   /** One line for the player. */
   toast: () => {},
+  /** The host's reactive story lines for beacon `index` arrived. */
+  storyBeat: (index, lines) => {},
+  /** Fallback lines for beacon `index` if the host's reactive beat times out. */
+  storyFallback: (index) => null,
   /** The menu's co-op page: { mode, code, players, status, error }. */
   paintRoom: () => {}
 };
@@ -142,6 +146,24 @@ let menuSent = false;
 export function isCoopHost() { return net.isHost(); }
 export function isCoopGuest() { return net.isGuest(); }
 export function inCoop() { return net.inRoom(); }
+
+/** Host beacons whose reactive story lines are still in flight for this guest. */
+const pendingStoryBeats = new Map();
+
+function waitForRemoteStoryBeat(index) {
+  return new Promise((resolve) => {
+    const finish = (lines) => {
+      const entry = pendingStoryBeats.get(index);
+      if (entry) {
+        clearTimeout(entry.timer);
+        pendingStoryBeats.delete(index);
+      }
+      resolve(lines || coopView.storyFallback(index));
+    };
+    const timer = window.setTimeout(() => finish(null), 9000);
+    pendingStoryBeats.set(index, { resolve: finish, timer });
+  });
+}
 
 /* ---------- Opening and leaving a room ---------- */
 
@@ -326,7 +348,15 @@ function install() {
   });
   // Only the host lights beacons; anyone else's word for one is not taken.
   on('beacon', (d, from) => {
-    if (from === net.hostId()) acceptRemoteBeacon(d.i);
+    if (from !== net.hostId() || !d) return;
+    const remoteLines = d.p ? waitForRemoteStoryBeat(d.i) : null;
+    acceptRemoteBeacon(d.i, remoteLines);
+  });
+  on('storyBeat', (d, from) => {
+    if (!net.isGuest() || from !== net.hostId() || !d || !Array.isArray(d.lines)) return;
+    coopView.storyBeat(d.i, d.lines);
+    const waiting = pendingStoryBeats.get(d.i);
+    if (waiting) waiting.resolve(d.lines);
   });
   on('purse+', (d) => {
     if (!net.isHost()) return;
@@ -710,8 +740,13 @@ export function announceTntLit(x, y, z, fuse) {
   if (net.isHost()) net.send('lit', { x, y, z, f: round2(fuse) });
 }
 
-export function announceBeacon(index) {
-  if (net.inRoom()) net.send('beacon', { i: index });
+export function announceBeacon(index, pendingStory = false) {
+  if (net.inRoom()) net.send('beacon', pendingStory ? { i: index, p: 1 } : { i: index });
+}
+
+/** The host's reactive story beat resolved: send the lines to every guest. */
+export function announceStoryBeat(index, lines) {
+  if (net.isHost() && Array.isArray(lines)) net.send('storyBeat', { i: index, lines });
 }
 
 /* ---------- Thrown items ---------- */

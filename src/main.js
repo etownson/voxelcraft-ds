@@ -29,7 +29,7 @@ import {
 } from './archery.js';
 import {
   announceArrow, announceArrowBurst, announceBeacon, announceDropCount, announceDropGone, announceExplosion,
-  announceDifficulty, announceMobKilled, announceSleep, announceTntLit, announceToss, claimDrop, coopMenuHolders, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
+  announceDifficulty, announceMobKilled, announceSleep, announceStoryBeat, announceTntLit, announceToss, claimDrop, coopMenuHolders, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
   isCoopGuest, isCoopHost, isRemoteWalker, joinHostWorld, leaveCoop, sendEssence, sendLoot, setCoopView,
   shareEssence, startHosting,
   updateCoop
@@ -47,10 +47,10 @@ import {
   waterLevel
 } from './blocks.js';
 import {
-  SPAWN_TRANSMISSION, beaconReport, beaconSites, beaconsActivatedCount, clearBeaconBeams,
+  beaconReport, beaconSites, beaconsActivatedCount, clearBeaconBeams,
   frontierZone, threatZoneAt, threatZoneCount,
   nextBeacon, plantBeaconMonuments, restoreBeaconProgress, setBeaconGate, setBeaconLitListener, setBeaconPainter,
-  setSpawnPoint0, setTransmissionDeliverer, spawnPoint, startingEssence
+  setSpawnPoint0, setTransmissionDeliverer, setTransmissionResolver, spawnPoint, startingEssence
 } from './beacons.js';
 import { isWorldDirty, markWorldDirty, world } from './chunks.js';
 import { attackMob, clearMobTarget, mobTarget, updateCombat, updateMobTarget } from './combat.js';
@@ -133,7 +133,7 @@ import {
   TNT_BLAST_DAMAGE, TNT_BLAST_POWER, igniteTnt, litTnt, setTntExploder, setTntLitAnnouncer, updateTnt
 } from './tnt.js';
 import {
-  PACING_BASE, flushPacing, forgetPacing, loadPacing, markPacingAssisted, notePacingDeath,
+  PACING_BASE, flushPacing, forgetPacing, legTelemetry, loadPacing, markPacingAssisted, notePacingDeath,
   notePacingEssence, notePacingEssenceFaded, notePacingHostileDeath, notePacingSleep, pacingReport,
   resetPacing, updatePacing
 } from './pacing.js';
@@ -149,14 +149,20 @@ import {
   ACTIVE_SAVE_KEY, LEGACY_SAVE_KEYS, SAVE_KEY, SAVE_SCHEMA, applySavedBlockEntities, applySavedEdits,
   coopGuestKey, forgetSavedWorld, migrateSave, newerSaveFound, setSaveTarget, formatSavedAt, hasCurrentSave, hasLegacySave, onSaveWritten,
   readSavedWorld, rememberSavedWorld, restoreSavedArmour, restoreSavedBeacons,
-  restoreSavedDifficulty, restoreSavedEssence,
+  restoreSavedDifficulty, restoreSavedEssence, restoreSavedStory,
   restoreSavedInventory,
   restoreSavedPlayer, resumeAutosave, saveReport, saveWorld, setSaveArrival, setSaveSpawn,
   saveTargetKey, stopAutosave, updateSaveLoop
 } from './save.js';
 import { registerSpeaker } from './say.js';
 import { tossFromHand } from './toss.js';
-import { coopName } from './settings.js';
+import { coopName, storyConfigured } from './settings.js';
+import {
+  activeStory, beaconTransmissionLines, clearPendingStory, clearStory, generateInitialStory,
+  generateReactiveBeacon, loadPendingStory, restoreStory, setBeaconLines, setStoryChangedListener,
+  spawnTransmissionLines, stagePendingStory, storyReport, storyTitle, testStoryConnection
+} from './story.js';
+import { setTransmissionSource } from './transmissions.js';
 import {
   advanceDayTime, applyDayNight, clockHours, dayTime, daylight, formatClock, isNight,
   setDayTime, setTimeScale, timeScale, updateDayNight, updateWaterLook
@@ -205,8 +211,10 @@ function eraseWorld() {
   stopAutosave();
   removeActiveSave();
   forgetPacing();
-  // The saved spots belong to the world that is going.
+  // The saved spots and any staged storyline belong to the world that is going.
   forgetWaypoints();
+  clearPendingStory();
+  clearStory();
   window.location.reload();
 }
 
@@ -229,9 +237,24 @@ function goToWorld(id) {
   switchToWorld(id);
 }
 
-function makeWorld(name, seedText) {
-  const made = createWorld(name, seedFromText(seedText));
+async function makeWorld(name, seedText, options = {}) {
+  const seed = seedFromText(seedText);
+  let generated = null;
+  if (options && options.generateStory && storyConfigured()) {
+    try {
+      generated = await generateInitialStory({
+        seed,
+        worldName: name,
+        theme: options.theme || ''
+      });
+    } catch (err) {
+      return ((err && err.message) || 'Could not generate storyline.') +
+        ' Try again, or switch Unique storyline Off.';
+    }
+  }
+  const made = createWorld(name, seed);
   if (!made) return 'Browser storage refused the new world.';
+  if (generated) stagePendingStory(made.id, generated);
   goToWorld(made.id);
   return null;
 }
@@ -418,6 +441,7 @@ function initSaveUi(hasSavedWorld) {
     goToPlayer: teleportToPlayer,
     switchWorld: goToWorld,
     createWorld: makeWorld,
+    testStory: testStoryConnection,
     downloadWorld,
     loadWorldFile,
     difficultyLocked: () => isCoopGuest()
@@ -445,7 +469,10 @@ window.addEventListener('visibilitychange', () => {
     resumeAudioIfUnpaused();
   }
 });
-onSaveWritten(() => refreshSaveStatus());
+onSaveWritten(() => {
+  refreshSaveStatus();
+  if (!isCoopGuest() && !saveReport().error) clearPendingStory();
+});
 
 /* The eye, for the layers that shake the camera and paint embers: the same
    position syncCamera settles the view onto, scratch-reused frame to frame. */
@@ -597,11 +624,24 @@ setDebugWitness(markPacingAssisted);
    that leaves no beacon to point at is the fifth one. */
 let finaleSongWaiting = false;
 setBeaconPainter(paintMenuMission);
-setBeaconLitListener(announceBeacon);
+setBeaconLitListener((index) => announceBeacon(index, !!(activeStory() && storyConfigured())));
 /* A guest's essence is the room's, but the mission is the host's to move. */
 setBeaconGate(() => (isCoopGuest()
   ? 'Only the host can light a beacon. Your essence is in the shared pool for them.'
   : null));
+setTransmissionSource({
+  title: storyTitle,
+  spawn: spawnTransmissionLines,
+  beacon: beaconTransmissionLines
+});
+setStoryChangedListener((index, lines) => {
+  markWorldDirty();
+  saveWorld();
+  announceStoryBeat(index, lines);
+});
+setTransmissionResolver((index) => (activeStory() && storyConfigured()
+  ? generateReactiveBeacon(index, legTelemetry(index, worldDifficulty()))
+  : beaconTransmissionLines(index)));
 setTransmissionDeliverer((lines) => {
   finaleSongWaiting = nextBeacon() === null;
   showTransmission(lines);
@@ -680,6 +720,8 @@ setCoopView({
   swinging: () => isMiningHeld() && !player.dead,
   menuOpen: () => menuOpen(),
   toast: showToast,
+  storyBeat: (index, lines) => setBeaconLines(index, lines, true),
+  storyFallback: (index) => beaconTransmissionLines(index),
   paintRoom: (room) => {
     paintMenuCoop(room);
     paintJoining(room);
@@ -893,6 +935,13 @@ loadPacing(hostWorld ? coopGuestKey(coopJoinCode) + ':pacing' : worldKey(PACING_
 // The difficulty setting before any mob is made: a saved world keeps its
 // own, one saved before the setting existed is Hard, a new one is Normal.
 restoreSavedDifficulty(loadedSave);
+if (loadedSave && loadedSave.story) {
+  restoreSavedStory(loadedSave);
+  clearPendingStory();
+} else if (!hostWorld) {
+  const pendingStory = loadPendingStory();
+  if (pendingStory) restoreStory(pendingStory);
+}
 if (loadedSave) {
   applySavedEdits(world, loadedSave);
   applySavedBlockEntities(world, loadedSave);
@@ -1166,6 +1215,15 @@ window.__voxelcraft = {
   seed: WORLD_SEED,
   /** The co-op room: mode, code, peers, the avatars heard and the mob pictures. */
   coop: () => coopReport(),
+  /** Active LLM storyline and BYOK provider configuration status. */
+  story: () => storyReport(),
+  /** Installs a validated story record on this world for testing, or clears to canonical when null. */
+  setStory(record) {
+    if (record == null) { clearStory(); return true; }
+    const ok = restoreStory(record);
+    if (ok) markWorldDirty();
+    return ok;
+  },
   world,
   camera,
   scene,
@@ -2849,7 +2907,7 @@ function animate(now) {
     else if (now >= arrivalAt) {
       arrivalWaiting = false;
       arrivalSongWaiting = true;
-      showTransmission(SPAWN_TRANSMISSION);
+      showTransmission(spawnTransmissionLines());
     }
   }
 

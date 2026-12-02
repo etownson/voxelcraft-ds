@@ -38,6 +38,7 @@ import { syncHeldAngles } from './held.js';
 import { INVENTORY_SIZE, armorSlots, currentSlot, inventory, paintArmorBar } from './inventory.js';
 import { applyLook, paintAir, paintHealth, paintHunger, player, restorePlayerLook, view } from './player.js';
 import { dayTime } from './sky.js';
+import { activeStory, restoreStory } from './story.js';
 import { DEFAULT_WORLD_ID, activeWorld, registerWorldKey, worldKey } from './worlds.js';
 
 /**
@@ -144,6 +145,11 @@ import { DEFAULT_WORLD_ID, activeWorld, registerWorldKey, worldKey } from './wor
  * 'hard'. A save without it was played before the setting existed, on the
  * game every save before it knew, so it reads as Hard. A world with no save
  * at all is new and starts on Normal.
+ *
+ * Generated storylines ride schema 8 without a bump: `story` is an optional
+ * object holding the world's LLM-generated story bible and transmissions,
+ * written only when the world has a custom story. A save without it plays
+ * the canonical transmissions, and the snapshot guard writes nothing extra.
  */
 export const SAVE_KEY = 'voxelcraft:world:v7';
 export const LEGACY_SAVE_KEYS = [
@@ -328,6 +334,7 @@ export function serializeSharedWorld() {
     essence: essenceCount(),
     spawn: { x: saveSpawn.x, z: saveSpawn.z },
     host: { x: player.pos.x, y: player.pos.y, z: player.pos.z },
+    ...(activeStory() ? { story: activeStory() } : {}),
     entities: serializeBlockEntities(),
     edits: serializeEdits()
   };
@@ -371,6 +378,8 @@ function serializeWorldSave() {
     beacons: beaconsActivatedCount(),
     // The world's difficulty setting, Normal or Hard.
     difficulty: worldDifficulty(),
+    // Custom LLM storyline, written only for worlds that generated one.
+    ...(!savePersonalOnly && activeStory() ? { story: activeStory() } : {}),
     // Where a bed last claimed the player, if anywhere: the respawn point
     // outlives both the session and the bed that set it.
     spawn: { x: saveSpawn.x, z: saveSpawn.z },
@@ -680,6 +689,11 @@ export function restoreSavedBeacons(save) {
 export function restoreSavedDifficulty(save) {
   if (!save) return;
   restoreWorldDifficulty(isDifficulty(save.difficulty) ? save.difficulty : OLD_SAVE_DIFFICULTY);
+}
+
+/** Puts the world's generated storyline back, or leaves the canonical one in place. */
+export function restoreSavedStory(save) {
+  restoreStory(save && save.story ? save.story : null);
 }
 
 export function formatSavedAt(timestamp) {

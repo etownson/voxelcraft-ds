@@ -122,13 +122,25 @@ let paintMission = () => {};
 /** The page says where the beacon readout is drawn. */
 export function setBeaconPainter(paint) { paintMission = paint; }
 
-/* A transmission is a block of lines, not a single toast. Whoever shows the
-   page takes the whole message at bootstrap; until then the words are said a
-   line at a time, which still carries them. */
-let deliverTransmission = (lines) => { for (const line of lines) say(line); };
+/* A transmission is a block of lines (or a promise of one), not a single toast.
+   Whoever shows the page takes the whole message at bootstrap; until then the
+   words are said a line at a time, which still carries them. */
+let deliverTransmission = (lines) => {
+  if (Array.isArray(lines)) { for (const line of lines) say(line); }
+};
 
 /** The page says how a transmission is delivered. */
 export function setTransmissionDeliverer(deliver) { deliverTransmission = deliver; }
+
+/* Which lines beacon `index` speaks. Defaults to the canonical TRANSMISSIONS
+   table; the story layer can register a resolver that returns generated or
+   reactive lines (or a promise of them). */
+let resolveTransmission = (index) => TRANSMISSIONS[index];
+
+/** The page says where beacon `index`'s transmission lines come from. */
+export function setTransmissionResolver(resolve) {
+  resolveTransmission = typeof resolve === 'function' ? resolve : ((index) => TRANSMISSIONS[index]);
+}
 
 /* Who hears that a beacon was lit here, by the walker in this browser. Co-op
    passes it on, so every player's mission moves together. */
@@ -464,7 +476,7 @@ export function tryLightBeacon(x, y, z) {
   playBeaconSound();
 
   beaconLit(index);
-  deliverTransmission(TRANSMISSIONS[index]);
+  deliverTransmission(resolveTransmission(index));
   const next = nextBeacon();
   if (next) {
     // No coordinates: the HUD arrow points the way, and the menu's mission
@@ -480,7 +492,7 @@ export function tryLightBeacon(x, y, z) {
  * shared edits; this moves the mission along here as if it had been lit in
  * front of this walker, words and all, without spending anyone's essence.
  */
-export function acceptRemoteBeacon(index) {
+export function acceptRemoteBeacon(index, remoteLines = null) {
   index = Math.trunc(Number(index));
   if (!(index >= 0 && index < BEACON_COUNT) || index < beaconsActivated) return false;
   const lighting = [];
@@ -492,7 +504,7 @@ export function acceptRemoteBeacon(index) {
   const site = beaconSites()[index];
   spawnBurstParticles(site.x + 0.5, site.y + 1.2, site.z + 0.5, beaconColor(site.index), 24, 4.2);
   playBeaconSound();
-  deliverTransmission(TRANSMISSIONS[index]);
+  deliverTransmission(remoteLines || resolveTransmission(index));
   paintMission();
   return true;
 }

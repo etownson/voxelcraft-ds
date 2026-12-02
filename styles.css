@@ -498,6 +498,14 @@ html, body {
    it, oldest first. The transmitter's own blue on the heading says whose words
    these are, and there is no caret and no pause: read, not performed. */
 .transmission-column { gap: 10px; }
+.transcript-story-title {
+  flex: 0 0 auto;
+  padding: 6px 10px; border-radius: 3px;
+  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: #f4d06f;
+  background: rgba(18, 26, 36, 0.72);
+  border: 1px solid rgba(244, 208, 111, 0.24);
+}
 .transcript-entry {
   flex: 0 0 auto;
   padding: 8px 10px; border-radius: 3px;

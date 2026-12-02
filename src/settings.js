@@ -109,3 +109,59 @@ export function setAutoJump(on) {
   storageSet(SETTINGS_KEY + ':autoJump', autoJumpOn ? '1' : '0');
   for (const listener of listeners) listener();
 }
+
+/* Story generator (BYOK): which LLM provider writes unique storylines for new
+   worlds, and the credentials it talks to. Keys and endpoints belong strictly
+   to this browser, never to any world save or co-op room. */
+const STORY_PROVIDERS = new Set(['off', 'gemini', 'openai']);
+const storedStoryProvider = storageGet(SETTINGS_KEY + ':storyProvider');
+let storyProviderValue = STORY_PROVIDERS.has(storedStoryProvider) ? storedStoryProvider : 'off';
+let storyApiKeyValue = (storageGet(SETTINGS_KEY + ':storyApiKey') || '').trim();
+let storyModelValue = (storageGet(SETTINGS_KEY + ':storyModel') || '').trim().slice(0, 80);
+let storyEndpointValue = (storageGet(SETTINGS_KEY + ':storyEndpoint') || '').trim().slice(0, 200);
+
+/** Active story generator provider: 'off', 'gemini', or 'openai'. */
+export function storyProvider() { return storyProviderValue; }
+
+export function setStoryProvider(provider) {
+  storyProviderValue = STORY_PROVIDERS.has(provider) ? provider : 'off';
+  storageSet(SETTINGS_KEY + ':storyProvider', storyProviderValue);
+  for (const listener of listeners) listener();
+}
+
+/** Browser-local API key for the selected story provider, or ''. */
+export function storyApiKey() { return storyApiKeyValue; }
+
+export function setStoryApiKey(key) {
+  storyApiKeyValue = String(key == null ? '' : key).trim();
+  storageSet(SETTINGS_KEY + ':storyApiKey', storyApiKeyValue);
+  for (const listener of listeners) listener();
+}
+
+/** Optional model override, or '' to use the provider's default model. */
+export function storyModel() { return storyModelValue; }
+
+export function setStoryModel(model) {
+  storyModelValue = String(model == null ? '' : model).trim().slice(0, 80);
+  storageSet(SETTINGS_KEY + ':storyModel', storyModelValue);
+  for (const listener of listeners) listener();
+}
+
+/** Optional base URL for OpenAI-compatible endpoints (e.g. OpenRouter, Ollama). */
+export function storyEndpoint() { return storyEndpointValue; }
+
+export function setStoryEndpoint(url) {
+  storyEndpointValue = String(url == null ? '' : url).trim().slice(0, 200);
+  storageSet(SETTINGS_KEY + ':storyEndpoint', storyEndpointValue);
+  for (const listener of listeners) listener();
+}
+
+/** Whether a story provider is enabled and ready to call. Custom OpenAI-compatible endpoints (localhost, LAN, LM Studio, Ollama) need no key. */
+export function storyConfigured() {
+  if (storyProviderValue === 'off') return false;
+  if (storyApiKeyValue.length > 0) return true;
+  if (storyProviderValue === 'openai' && /^https?:\/\/[^/\s]+/i.test(storyEndpointValue)) {
+    return true;
+  }
+  return false;
+}

@@ -46,7 +46,9 @@ import { PAD_BUTTON, gamepadState, overlayEl, startFromOverlay } from './input.j
 import { createNav, navDevice, onNavDevice } from './menu-nav.js';
 import {
   autoJump, cameraAssist, coopName, coordsShown, fpsShown, lockOnAssist, setAutoJump, setCameraAssist,
-  setCoopName, setCoordsShown, setFpsShown, setLockOnAssist
+  setCoopName, setCoordsShown, setFpsShown, setLockOnAssist,
+  setStoryApiKey, setStoryEndpoint, setStoryModel, setStoryProvider,
+  storyApiKey, storyConfigured, storyEndpoint, storyModel, storyProvider
 } from './settings.js';
 import { formatSavedAt } from './save.js';
 import {
@@ -103,9 +105,21 @@ const worldDownloadButton = document.getElementById('world-download');
 const newWorldNameInput = document.getElementById('new-world-name');
 const newWorldSeedInput = document.getElementById('new-world-seed');
 const newWorldCreateButton = document.getElementById('new-world-create');
+const newWorldStoryBlock = document.getElementById('new-world-story-block');
+const newWorldStoryToggle = document.getElementById('new-world-story-toggle');
+const newWorldThemeRow = document.getElementById('new-world-theme-row');
+const newWorldThemeInput = document.getElementById('new-world-theme');
 const worldLoadButton = document.getElementById('world-load');
 const worldFileInput = document.getElementById('world-file');
 const worldStatusEl = document.getElementById('world-status');
+const storyProviderToggle = document.getElementById('story-provider-toggle');
+const storyConfigBlock = document.getElementById('story-config-block');
+const storyApiKeyInput = document.getElementById('story-api-key');
+const storyModelInput = document.getElementById('story-model');
+const storyEndpointRow = document.getElementById('story-endpoint-row');
+const storyEndpointInput = document.getElementById('story-endpoint');
+const storyTestButton = document.getElementById('story-test-button');
+const storyTestStatus = document.getElementById('story-test-status');
 
 for (const row of overlayEl.querySelectorAll('.debug-only')) {
   row.classList.toggle('hidden', !debugEnabled);
@@ -136,8 +150,10 @@ const menuActions = {
   goToPlayer: () => null,
   /** Save this world and boot world `id`. */
   switchWorld: () => {},
-  /** Make a world from a name and a typed seed and go there; answers an error line or null. */
-  createWorld: () => null,
+  /** Make a world from a name, typed seed and story options, and go there; answers (a promise of) an error line or null. */
+  createWorld: async () => null,
+  /** Test the configured BYOK story provider; answers { ok, model?, error? }. */
+  testStory: async () => ({ ok: false, error: 'Story generator is unavailable.' }),
   /** Hand this world to the browser as a file; answers a status line. */
   downloadWorld: () => null,
   /** Read a downloaded world back in and go there; answers (a promise of) an error line or null. */
@@ -224,7 +240,11 @@ function showPage(name) {
   if (name === 'home') paintHome();
   if (name === 'worlds') paintWorlds();
   if (name === 'waypoints') paintWaypoints();
-  if (name === 'settings') { paintDifficultyToggle(); paintFpsToggle(); paintCoordsToggle(); paintCameraAssistToggle(); paintLockOnAssistToggle(); paintAutoJumpToggle(); }
+  if (name === 'settings') {
+    paintDifficultyToggle(); paintFpsToggle(); paintCoordsToggle();
+    paintCameraAssistToggle(); paintLockOnAssistToggle(); paintAutoJumpToggle();
+    paintStorySettings();
+  }
   if (name === 'coop') paintCoopName();
   pagesEl.scrollTop = 0;
   paintHints();
@@ -559,6 +579,7 @@ function paintWorlds(focusId = null) {
   worldThisEl.classList.toggle('hidden', here.guest);
   if (document.activeElement !== worldNameInput) worldNameInput.value = here.name;
   worldSeedEl.textContent = 'Seed ' + here.seed;
+  paintNewWorldStory();
   delete lastFocus.worlds;
   if (focusId) {
     const again = worldListEl.querySelector('[data-world="' + focusId + '"]');
@@ -605,10 +626,45 @@ function renameHere() {
   worldStatus('Renamed to \u201c' + activeWorld().name + '\u201d.');
 }
 
-function createTyped() {
-  worldStatus('Making the world\u2026');
-  const error = menuActions.createWorld(newWorldNameInput.value, newWorldSeedInput.value);
-  if (error) worldStatus(error, true);
+let newWorldStoryOn = true;
+let creatingWorld = false;
+
+function paintNewWorldStory() {
+  if (!newWorldStoryBlock) return;
+  const ready = storyConfigured();
+  newWorldStoryBlock.classList.toggle('hidden', !ready);
+  if (newWorldStoryToggle) {
+    newWorldStoryToggle.setAttribute('aria-pressed', newWorldStoryOn ? 'true' : 'false');
+    newWorldStoryToggle.textContent = newWorldStoryOn ? 'On' : 'Off';
+  }
+  if (newWorldThemeRow) newWorldThemeRow.classList.toggle('hidden', !newWorldStoryOn);
+}
+
+if (newWorldStoryToggle) {
+  newWorldStoryToggle.addEventListener('click', () => {
+    if (!freshPick(newWorldStoryToggle)) return;
+    newWorldStoryOn = !newWorldStoryOn;
+    paintNewWorldStory();
+  });
+}
+
+async function createTyped() {
+  if (creatingWorld) return;
+  const generateStory = storyConfigured() && newWorldStoryOn;
+  const theme = newWorldThemeInput ? newWorldThemeInput.value : '';
+  creatingWorld = true;
+  newWorldCreateButton.disabled = true;
+  worldStatus(generateStory ? 'Writing storyline\u2026' : 'Making the world\u2026');
+  try {
+    const error = await menuActions.createWorld(newWorldNameInput.value, newWorldSeedInput.value, {
+      generateStory,
+      theme
+    });
+    if (error) worldStatus(error, true);
+  } finally {
+    creatingWorld = false;
+    newWorldCreateButton.disabled = false;
+  }
 }
 
 /** Enter in a text field presses the button beside it. */
@@ -634,6 +690,7 @@ newWorldCreateButton.addEventListener('click', () => {
 });
 enterPresses(newWorldNameInput, () => nav.focus(newWorldSeedInput));
 enterPresses(newWorldSeedInput, createTyped);
+if (newWorldThemeInput) enterPresses(newWorldThemeInput, createTyped);
 
 worldDownloadButton.addEventListener('click', () => {
   if (!freshPick(worldDownloadButton)) return;
@@ -742,6 +799,75 @@ autoJumpToggle.addEventListener('click', () => {
   paintAutoJumpToggle();
 });
 paintAutoJumpToggle();
+
+/* ---------- Story generator settings (BYOK) ---------- */
+
+const STORY_PROVIDER_ORDER = ['off', 'gemini', 'openai'];
+const STORY_PROVIDER_LABELS = { off: 'Off', gemini: 'Gemini', openai: 'OpenAI / Local' };
+
+function paintStorySettings() {
+  if (!storyProviderToggle) return;
+  const provider = storyProvider();
+  storyProviderToggle.setAttribute('aria-pressed', provider !== 'off' ? 'true' : 'false');
+  storyProviderToggle.textContent = STORY_PROVIDER_LABELS[provider] || 'Off';
+  if (storyConfigBlock) storyConfigBlock.classList.toggle('hidden', provider === 'off');
+  if (storyEndpointRow) storyEndpointRow.classList.toggle('hidden', provider !== 'openai');
+  if (storyApiKeyInput && document.activeElement !== storyApiKeyInput) {
+    storyApiKeyInput.value = storyApiKey();
+    storyApiKeyInput.placeholder = provider === 'openai' ? 'API key (optional for localhost)' : 'Paste Gemini API key';
+  }
+  if (storyModelInput && document.activeElement !== storyModelInput) {
+    storyModelInput.value = storyModel();
+    storyModelInput.placeholder = provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini';
+  }
+  if (storyEndpointInput && document.activeElement !== storyEndpointInput) {
+    storyEndpointInput.value = storyEndpoint();
+  }
+}
+
+if (storyProviderToggle) {
+  storyProviderToggle.addEventListener('click', () => {
+    if (!freshPick(storyProviderToggle)) return;
+    const at = STORY_PROVIDER_ORDER.indexOf(storyProvider());
+    setStoryProvider(STORY_PROVIDER_ORDER[(at + 1) % STORY_PROVIDER_ORDER.length]);
+    if (storyTestStatus) {
+      storyTestStatus.textContent = '';
+      storyTestStatus.classList.remove('error');
+    }
+    paintStorySettings();
+  });
+}
+if (storyApiKeyInput) {
+  storyApiKeyInput.addEventListener('input', () => setStoryApiKey(storyApiKeyInput.value));
+}
+if (storyModelInput) {
+  storyModelInput.addEventListener('input', () => setStoryModel(storyModelInput.value));
+}
+if (storyEndpointInput) {
+  storyEndpointInput.addEventListener('input', () => setStoryEndpoint(storyEndpointInput.value));
+}
+if (storyTestButton) {
+  storyTestButton.addEventListener('click', async () => {
+    if (!freshPick(storyTestButton)) return;
+    storyTestButton.disabled = true;
+    if (storyTestStatus) {
+      storyTestStatus.textContent = 'Testing\u2026';
+      storyTestStatus.classList.remove('error');
+    }
+    try {
+      const result = await menuActions.testStory();
+      if (storyTestStatus) {
+        storyTestStatus.textContent = result && result.ok
+          ? 'Connected (' + result.model + ')'
+          : ((result && result.error) || 'Connection failed.');
+        storyTestStatus.classList.toggle('error', !(result && result.ok));
+      }
+    } finally {
+      storyTestButton.disabled = false;
+    }
+  });
+}
+paintStorySettings();
 
 /** Steps from the rail into the shown page, back where the highlight left it. */
 function enterPage(name = shownPage) {

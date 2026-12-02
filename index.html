@@ -152,6 +152,15 @@
             <input id="new-world-seed" class="waypoint-input" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Seed (empty for random)" data-nav aria-label="New world seed">
             <button id="new-world-create" class="menu-button" type="button" data-nav>Create</button>
           </div>
+          <div id="new-world-story-block" class="hidden">
+            <div class="setting-row">
+              <span class="setting-label">Unique storyline</span>
+              <button id="new-world-story-toggle" class="menu-button toggle" type="button" data-nav aria-pressed="true">On</button>
+            </div>
+            <div id="new-world-theme-row" class="setting-row waypoint-save-row">
+              <input id="new-world-theme" class="waypoint-input" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Story theme (optional, empty for random)" data-nav aria-label="Story theme">
+            </div>
+          </div>
           <div class="setting-row">
             <span class="setting-label">Load a downloaded world</span>
             <button id="world-load" class="menu-button" type="button" data-nav>Load file</button>
@@ -266,6 +275,31 @@
               <label class="setting-label" for="audio-music-volume">Music</label>
               <input id="audio-music-volume" type="range" min="0" max="100" step="1" value="50" data-nav aria-label="Music volume">
               <span id="audio-music-volume-value" class="setting-value">50%</span>
+            </div>
+          </div>
+
+          <div class="menu-heading">Story generator</div>
+          <div class="setting-row">
+            <span class="setting-label">Provider</span>
+            <button id="story-provider-toggle" class="menu-button toggle" type="button" data-nav aria-pressed="false">Off</button>
+          </div>
+          <p class="menu-blurb muted">Bring your own LLM key (or local Ollama endpoint) to generate a unique, reactive storyline for each new world. Your key stays in this browser and is never saved in worlds or shared in co-op.</p>
+          <div id="story-config-block" class="hidden">
+            <div class="setting-row">
+              <label class="setting-label" for="story-api-key">API key</label>
+              <input id="story-api-key" class="waypoint-input" type="password" autocomplete="off" spellcheck="false" placeholder="Paste API key" data-nav aria-label="Story API key">
+            </div>
+            <div class="setting-row">
+              <label class="setting-label" for="story-model">Model</label>
+              <input id="story-model" class="waypoint-input" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="gemini-2.5-flash" data-nav aria-label="Story model">
+            </div>
+            <div id="story-endpoint-row" class="setting-row hidden">
+              <label class="setting-label" for="story-endpoint">Endpoint</label>
+              <input id="story-endpoint" class="waypoint-input" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1" data-nav aria-label="Story API endpoint">
+            </div>
+            <div class="setting-row">
+              <span id="story-test-status" class="setting-label muted" aria-live="polite"></span>
+              <button id="story-test-button" class="menu-button" type="button" data-nav>Test</button>
             </div>
           </div>
 

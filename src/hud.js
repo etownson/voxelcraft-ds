@@ -1819,9 +1819,8 @@ function finishTransmission(token) {
   transmissionFinisher();
 }
 
-export function showTransmission(lines) {
+export function showTransmission(linesOrPromise) {
   const token = ++transmissionToken;
-  let linesLeft = lines.length;
   transmissionEl.innerHTML = '';
   const from = document.createElement('div');
   from.className = 'transmission-from';
@@ -1846,28 +1845,41 @@ export function showTransmission(lines) {
   transmissionEl.classList.add('active');
   playTransmissionHandshakeSound();
 
-  window.setTimeout(() => {
+  function beginTyping(lines) {
     if (token !== transmissionToken) return;
+    const list = Array.isArray(lines) && lines.length ? lines : ['\u2026'];
+    let linesLeft = list.length;
     // The line is up: the spinner goes with the dialing words, and the waiting
     // dots go with them both, because the transmitter is at the keyboard now.
     from.textContent = 'Connected 14.4k \u2014 the line is spotty';
     waiting.remove();
-  }, TRANSMISSION_HANDSHAKE_MS);
 
-  let at = TRANSMISSION_HANDSHAKE_MS;
-  for (const line of lines) {
-    // Spotted and cut into keystrokes once, up here, so the breath allotted to
-    // the next line is the breath the words actually spoken will take.
-    const spoken = transmissionClusters(spotTransmissionLine(line));
-    window.setTimeout(() => {
-      if (token !== transmissionToken) return;
-      typeTransmissionLine(said, spoken, token, () => {
-        linesLeft--;
-        if (linesLeft === 0) finishTransmission(token);
-      });
-    }, at);
-    at += TRANSMISSION_LINE_MS +
-      spoken.length * (TRANSMISSION_CHAR_MS + TRANSMISSION_CHAR_JITTER_MS / 2);
+    let at = 0;
+    for (const line of list) {
+      // Spotted and cut into keystrokes once, up here, so the breath allotted to
+      // the next line is the breath the words actually spoken will take.
+      const spoken = transmissionClusters(spotTransmissionLine(line));
+      window.setTimeout(() => {
+        if (token !== transmissionToken) return;
+        typeTransmissionLine(said, spoken, token, () => {
+          linesLeft--;
+          if (linesLeft === 0) finishTransmission(token);
+        });
+      }, at);
+      at += TRANSMISSION_LINE_MS +
+        spoken.length * (TRANSMISSION_CHAR_MS + TRANSMISSION_CHAR_JITTER_MS / 2);
+    }
+  }
+
+  if (Array.isArray(linesOrPromise)) {
+    window.setTimeout(() => beginTyping(linesOrPromise), TRANSMISSION_HANDSHAKE_MS);
+  } else {
+    // A reactive transmission resolves during the modem handshake; both must
+    // finish before typing starts, so a fast reply still respects the carrier
+    // tone and a slow one simply keeps dialing until it lands.
+    const handshake = new Promise((resolve) => window.setTimeout(resolve, TRANSMISSION_HANDSHAKE_MS));
+    Promise.all([handshake, Promise.resolve(linesOrPromise).catch(() => null)])
+      .then(([, lines]) => beginTyping(lines));
   }
 }
 

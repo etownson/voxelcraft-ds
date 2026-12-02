@@ -19,6 +19,21 @@
 
 import { SPAWN_TRANSMISSION, TRANSMISSIONS, beaconsActivatedCount } from './beacons.js';
 
+let transmissionSource = {
+  title: () => null,
+  spawn: () => SPAWN_TRANSMISSION,
+  beacon: (index) => TRANSMISSIONS[index]
+};
+
+/** The page can hand the journal a generated story source; defaults to canonical lines. */
+export function setTransmissionSource(source) {
+  transmissionSource = {
+    title: (source && source.title) || (() => null),
+    spawn: (source && source.spawn) || (() => SPAWN_TRANSMISSION),
+    beacon: (source && source.beacon) || ((index) => TRANSMISSIONS[index])
+  };
+}
+
 /**
  * Every transmission the walker has heard, oldest first: the arrival at SP0,
  * then one entry per lit beacon, in mission order. Read off the mission count
@@ -26,10 +41,10 @@ import { SPAWN_TRANSMISSION, TRANSMISSIONS, beaconsActivatedCount } from './beac
  * not listened to yet.
  */
 export function receivedTransmissions() {
-  const heard = [{ heading: 'Arrival at SP0', lines: SPAWN_TRANSMISSION }];
+  const heard = [{ heading: 'Arrival at SP0', lines: transmissionSource.spawn() }];
   const lit = Math.min(beaconsActivatedCount(), TRANSMISSIONS.length);
   for (let index = 0; index < lit; index++) {
-    heard.push({ heading: 'Beacon ' + (index + 1), lines: TRANSMISSIONS[index] });
+    heard.push({ heading: 'Beacon ' + (index + 1), lines: transmissionSource.beacon(index) });
   }
   return heard;
 }
@@ -42,6 +57,14 @@ export function receivedTransmissions() {
 export function buildTransmissionColumn() {
   const column = document.createElement('div');
   column.className = 'journal-column transmission-column';
+
+  const title = transmissionSource.title();
+  if (title) {
+    const banner = document.createElement('div');
+    banner.className = 'transcript-story-title';
+    banner.textContent = title;
+    column.append(banner);
+  }
 
   for (const entry of receivedTransmissions()) {
     const block = document.createElement('div');
