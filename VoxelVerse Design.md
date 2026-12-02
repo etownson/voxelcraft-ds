@@ -1281,7 +1281,11 @@ Population is a budget:
   and tries the other way after 8 s. Creepers approach, then hiss,
   flash, and explode on a 1.55 s fuse lit at about 2.5 blocks in three dimensions with
   clear sight — leaves and water do not break the sight line, walls and closed doors
-  do. The blast works as Minecraft's does, at power 3: from the creeper's feet a ray
+  do. As in Minecraft, the fuse goes out if the walker gets more than 7 blocks away,
+  ducks out of that sight, or dies; the creeper then comes on again and must light
+  afresh. Seven blocks is about a second's walk from where it lit, so running the
+  moment it hisses escapes and hesitating does not, and it lies past the blast's
+  6-block reach. The blast works as Minecraft's does, at power 3: from the creeper's feet a ray
   runs towards every point on the surface of a 16×16×16 cube, each starting at the
   power ±30%, losing 0.225 per 0.3-block step and `(resistance + 0.3) × 0.3` more for
   each step spent inside a block; a block a ray reaches with strength to spare breaks

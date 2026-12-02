@@ -1193,6 +1193,27 @@ function nothingPasses() {
   return false;
 }
 
+/**
+ * How far a lit creeper lets the walker get before its fuse goes out:
+ * Minecraft's 7 blocks, in three dimensions. Lit at 2.5, that is about a
+ * second's walk or two-thirds of one at a sprint inside the 1.55 s fuse, so
+ * turning and running the moment it hisses saves you, and hesitating does not.
+ * It sits past the blast's 6-block reach, so a fuse that does go out was never
+ * going to hurt much.
+ */
+const CREEPER_DEFUSE_REACH = 7;
+
+/**
+ * True when a lit creeper has lost the walker it lit for: dead, out past
+ * CREEPER_DEFUSE_REACH, or behind something its sight cannot pass.
+ */
+function creeperLosesWalker(mob, dx, dy, dz, playerAlive) {
+  if (mob.type !== 'creeper') return false;
+  if (!playerAlive) return true;
+  if (Math.hypot(dx, dy, dz) > CREEPER_DEFUSE_REACH) return true;
+  return !mobSeesWalker(mob);
+}
+
 /** Minecraft's creeper: power 3, so a blast reaches 6 blocks to hurt. */
 const CREEPER_BLAST_POWER = 3;
 /**
@@ -1661,6 +1682,12 @@ function updateMobAI(mob, dt) {
     ) >= 10;
 
   if (def.hostile) {
+    if (mob.fuse >= 0 && creeperLosesWalker(mob, dx, dy, dz, playerAlive)) {
+      // Backing off or ducking out of sight puts the fuse out, as in
+      // Minecraft: the hiss stops and it comes after you again from scratch.
+      mob.fuse = -1;
+      mob.state = 'idle';
+    }
     if (mob.fuse >= 0) {
       mob.fuse -= dt;
       mob.vel.x *= Math.exp(-10 * dt);
