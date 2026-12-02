@@ -336,7 +336,7 @@
     "save": {
       "key": "voxelcraft:world:v7",
       "schema": 8,
-      "bytes": 1853,
+      "bytes": 1875,
       "edits": 93,
       "error": null
     }
