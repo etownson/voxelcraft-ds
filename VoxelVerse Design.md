@@ -1218,10 +1218,12 @@ sticks make three ladders.
 Each world has a difficulty setting, **Normal** or **Hard**, chosen any time from
 Settings → World (`DIFFICULTY_LEVELS` in `src/config.js`, kept by `src/difficulty.js`).
 
-- **Hard** is the game as it was built and tuned: every number in this document.
-- **Normal** makes the fighting half the trouble. A hostile's blow to a walker does half
-  (a bite, a skeleton's arrow, a creeper's blast), and a hostile spawns with half the
-  health it would have on Hard, so it goes down in about half the blows. Everything
+- **Normal** is the base game.
+- **Hard** makes the fighting twice the trouble. A hostile's blow to a walker hits twice
+  as hard (a bite, a skeleton's arrow, a creeper's blast), and a hostile spawns with
+  twice the health it would have on Normal, so it takes about twice the blows to bring
+  down. The hostile health and damage figures given elsewhere in this document are
+  Hard's, the numbers the mob definitions carry; Normal halves each of them. Everything
   else is the same on both: the ground's difficulty still scales hostiles on top of the
   setting, and spawns, hunger, falls, lava, drowning, the essence a kill pays and the
   kills a beacon asks for do not change. A creeper's blast against other mobs and TNT,
