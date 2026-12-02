@@ -666,7 +666,7 @@ function paintDifficultyToggle() {
   difficultyToggle.disabled = locked;
   difficultyNote.textContent = locked
     ? 'Set by the host: everyone in the room plays their world’s difficulty.'
-    : 'Normal: monsters hit half as hard and go down in half the hits. Hard: the game as it was built. Saved with this world; change it any time.';
+    : 'Normal: the base game. Hard: monsters hit twice as hard and take twice as many hits to bring down. Saved with this world; change it any time.';
 }
 
 difficultyToggle.addEventListener('click', () => {
