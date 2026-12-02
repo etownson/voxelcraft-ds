@@ -29,6 +29,12 @@
  *   estimate for a player who fights only at night and uses each day to mine,
  *   craft and build. Sleeping through a night pushes it out by a cycle
  *
+ * The model is for the world's current difficulty setting (Normal halves a
+ * hostile's health, so the blows per kill drop); `difficultySetting` in the
+ * report says which, and each measured row's `normalMinutes` says how much of
+ * it was played on Normal. Pass `window.paceAssumptions = { setting: 'hard' }`
+ * to model the other one.
+ *
  * Left out on purpose: essence from ore (it only helps), damage taken, armour,
  * deaths, and the time it takes to find iron and diamonds. The measured
  * column is where those show up. Set beside the model, the gap says how much
@@ -38,9 +44,9 @@
   const v = window.__voxelcraft;
   if (!v) throw new Error('pace-estimate: the game is not booted on this page');
 
-  const [config, beacons, mob, combat, sky] = await Promise.all([
+  const [config, beacons, mob, combat, sky, setting] = await Promise.all([
     import('/src/config.js'), import('/src/beacons.js'), import('/src/mob.js'),
-    import('/src/combat.js'), import('/src/sky.js')
+    import('/src/combat.js'), import('/src/sky.js'), import('/src/difficulty.js')
   ]);
 
   const assume = Object.assign({
@@ -51,8 +57,11 @@
     // Essence that fades in the dark before anyone reaches it.
     fadedShare: 0.15,
     // How much farther than the straight line the walk turns out.
-    detour: 1.6
+    detour: 1.6,
+    // The difficulty setting modelled: the world's own unless asked for.
+    setting: setting.worldDifficulty()
   }, window.paceAssumptions || {});
+  const healthFactor = setting.mobHealthFactorOf(assume.setting);
 
   // How much of a cycle the sky calls night, sampled from the sky itself.
   const savedTime = sky.dayTime;
@@ -97,7 +106,7 @@
       for (const [type, share] of mob.hostileMix(lit)) {
         const def = mob.MOB_DEFS[type];
         const health = Math.max(1, Math.round(
-          def.health * (1 + config.DIFFICULTY_HEALTH_SCALE * difficulty)));
+          def.health * (1 + config.DIFFICULTY_HEALTH_SCALE * difficulty) * healthFactor));
         const hits = Math.ceil(health / damage);
         const essence = ((def.essence.min + def.essence.max) / 2) *
           (1 + config.DIFFICULTY_ESSENCE_SCALE * difficulty);
@@ -119,6 +128,7 @@
       });
     }
     row.measuredMinutes = log.status === 'lit' || log.status === 'open' ? log.minutes : null;
+    row.measuredNormalMinutes = log.status === 'lit' || log.status === 'open' ? (log.normalMinutes ?? 0) : null;
     row.measured = log.status || null;
     return row;
   });
@@ -126,6 +136,7 @@
   const total = (key) => round1(rows.reduce((sum, row) => sum + (row[key] || 0), 0));
   const report = {
     assumptions: { ...assume, nightMinutes: round1(nightSeconds / 60), cycleMinutes },
+    difficultySetting: assume.setting,
     rows,
     totals: {
       floorMinutes: total('floorMinutes'),

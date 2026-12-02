@@ -418,13 +418,30 @@ export const DIFFICULTY_ESSENCE_SCALE = 0.5;
  */
 export const DIFFICULTY_SPAWN_SCALE = 0.2;
 
+/**
+ * The world's difficulty setting, a multiplier laid over the ground's
+ * difficulty above and chosen by the player, any time, from Settings. Hard is
+ * the game as it was built and tuned; Normal halves what a hostile does to a
+ * walker and the health it has, so a fight is half the trouble. Nothing else
+ * moves: spawns, hunger, the essence a kill pays and the kills a beacon asks
+ * for are the same on both. A new world starts on Normal; a save written
+ * before the setting existed was played on Hard and reads as Hard.
+ */
+export const DIFFICULTY_LEVELS = Object.freeze({
+  normal: Object.freeze({ label: 'Normal', mobDamage: 0.5, mobHealth: 0.5 }),
+  hard: Object.freeze({ label: 'Hard', mobDamage: 1, mobHealth: 1 })
+});
+export const NEW_WORLD_DIFFICULTY = 'normal';
+export const OLD_SAVE_DIFFICULTY = 'hard';
+
 /* ---------- Hunger ---------- */
 
 /**
  * Food on Minecraft's 0-20 scale, plus Minecraft's hidden saturation counter.
  * Saturation sits on top of food, never above it, and is what exhaustion spends
  * first, so a good meal carries a busy day. Healing needs a nearly full stomach,
- * and an empty one kills: this game is Minecraft's Hard difficulty on purpose.
+ * and an empty one kills: Minecraft's Hard difficulty on purpose, on both of
+ * this game's difficulty settings (they only change the fighting).
  */
 export const HUNGER_MAX = 20;
 export const HUNGER_REGEN_MIN = 18;

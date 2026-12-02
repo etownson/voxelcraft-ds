@@ -24,6 +24,7 @@ import {
   JUMP_SPEED, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, TERMINAL_VELOCITY, chunkKey, clamp
 } from './config.js';
 import { beaconsActivatedCount, difficultyAt } from './beacons.js';
+import { mobDamageFactor, mobHealthFactor } from './difficulty.js';
 import { spawnBurstParticles, triggerExplosionPunch } from './fx.js';
 import { createCanvas } from './icons.js';
 import { chunkRandom, hashString, mulberry32 } from './noise.js';
@@ -728,6 +729,21 @@ export function createMobModel(type, sheared = false) {
  * walker it can see; a guest's cap counts only the guest, so holding a puppet
  * to it dropped the newest of the host's mobs, the night's hostiles first.
  */
+/**
+ * The world's difficulty setting changed under the hostiles already out: each
+ * keeps the share of its health it had, measured against what it would have
+ * spawned with on the new setting. A co-op guest rescales its puppets too,
+ * so their bars agree with the health the host's next word gives them.
+ */
+export function rescaleHostileHealth(ratio) {
+  if (!Number.isFinite(ratio) || ratio <= 0 || ratio === 1) return;
+  for (const mob of mobs) {
+    if (mob.dead || !mob.def.hostile) continue;
+    mob.maxHealth = Math.max(1, Math.round(mob.maxHealth * ratio));
+    mob.health = clamp(mob.health * ratio, 1, mob.maxHealth);
+  }
+}
+
 export function spawnMob(type, x, y, z, options = {}) {
   const def = MOB_DEFS[type];
   if (!def || (!options.puppet && mobs.length >= mobCap())) return null;
@@ -737,7 +753,10 @@ export function spawnMob(type, x, y, z, options = {}) {
   // decide how tough this one is, and they decide it for keeps. A creeper
   // bred at the far edge of the world stays mean when it calls on SP0.
   const difficulty = difficultyAt(x, y, z);
-  const health = Math.max(1, Math.round(def.health * (1 + DIFFICULTY_HEALTH_SCALE * difficulty)));
+  // On top of the ground, the world's difficulty setting: Normal sends a
+  // hostile out with half the health Hard does. Animals are the same on both.
+  const setting = def.hostile ? mobHealthFactor() : 1;
+  const health = Math.max(1, Math.round(def.health * (1 + DIFFICULTY_HEALTH_SCALE * difficulty) * setting));
   const attack = def.damage == null
     ? null
     : def.damage * (1 + DIFFICULTY_DAMAGE_SCALE * difficulty);
@@ -1334,7 +1353,9 @@ function explodeCreeper(mob) {
     power: CREEPER_BLAST_POWER,
     // The blast carries the difficulty of the ground the creeper was bred on,
     // the same way its health does: `mob.attack` is the def's 14 scaled up.
-    damage: mob.attack ?? mob.def.damage,
+    // The world's difficulty setting takes its share of the walkers' blow
+    // only; what the blast does to other mobs is the same on both.
+    damage: (mob.attack ?? mob.def.damage) * mobDamageFactor(),
     // Every mob in reach takes it too, enemies included; a kill pays its
     // essence where it falls, for whoever runs over it.
     hurtMobs: true,
@@ -1620,7 +1641,7 @@ function archerShoot(mob, distance, dy) {
   if (!mobSeesWalker(mob)) return;
   mob.attackCooldown = def.attackInterval * (0.85 + Math.random() * 0.3);
   volleyReadyAt.set(target, herdClock + SKELETON_VOLLEY_GAP);
-  shootWalker(mob, def.ranged.speed, mob.attack ?? def.damage, target);
+  shootWalker(mob, def.ranged.speed, (mob.attack ?? def.damage) * mobDamageFactor(), target);
 }
 
 function updateMobAI(mob, dt) {
@@ -1725,7 +1746,7 @@ function updateMobAI(mob, dt) {
         if (distance < def.reach && Math.abs(dy) < 2.1 && mob.attackCooldown <= 0 &&
             mobReachesWalker(mob)) {
           mob.attackCooldown = def.attackInterval;
-          hurtWalker(mob.attack ?? def.damage, mob.type, walkerNow());
+          hurtWalker((mob.attack ?? def.damage) * mobDamageFactor(), mob.type, walkerNow());
         }
       }
     } else {

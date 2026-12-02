@@ -61,6 +61,7 @@ import {
   addAvatar, avatars, clearAvatars, removeAvatar, setAvatarPose, updateAvatars
 } from './remote-players.js';
 import { SAVE_SCHEMA, serializeSharedWorld, stackFromRecord, stackToRecord } from './save.js';
+import { setWorldDifficulty } from './difficulty.js';
 import { dayTime, setDayTime } from './sky.js';
 import { igniteTnt, setTntAuthority, showLitTnt } from './tnt.js';
 
@@ -251,6 +252,11 @@ function install() {
       if (d.k[1] > 0) player.onGround = false;
     }
     coopView.hurt(amount, String(d.c || 'unknown'));
+  });
+  // The host changed the world's difficulty setting: the room follows it.
+  on('diff', (d, from) => {
+    if (!net.isGuest() || from !== net.hostId()) return;
+    setWorldDifficulty(String(d));
   });
   on('loot', (d, from) => {
     if (from !== net.hostId() || !Array.isArray(d)) return;
@@ -692,6 +698,11 @@ export function announceArrow(x, y, z, vx, vy, vz, damage, byWalker, kind = PLAI
    'boom' with every other blast, so only a guest's needs saying. */
 export function announceArrowBurst(x, y, z) {
   if (net.inRoom() && !net.isHost()) net.send('burst', [x, y, z].map(round2));
+}
+
+/** The host changed the world's difficulty setting: every guest takes it on. */
+export function announceDifficulty(name) {
+  if (net.isHost()) net.send('diff', name);
 }
 
 /** The host lit a charge: every guest shows it burning. */

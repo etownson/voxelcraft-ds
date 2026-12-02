@@ -21,7 +21,9 @@
  * from the essence ledger, a hostile's death from the mob layer. A debug verb
  * that bends the run (a give, a teleport, a time jump, the monument tour)
  * marks the record assisted, along with the reason, so a run that used
- * shortcuts never passes for a clean one.
+ * shortcuts never passes for a clean one. Time played on the Normal
+ * difficulty setting is counted apart too, so a row says how much of it was
+ * fought at half strength; a world on Hard throughout shows none.
  *
  * A world that was already under way when pacing first saw it starts its
  * record at the beacon count it found. The rows before that are unknown, and
@@ -38,7 +40,7 @@ const PACING_VERSION = 1;
 const WRITE_SECONDS = 30;
 
 const COUNTERS = [
-  'played', 'nightPlayed', 'nights', 'sleeps', 'deaths', 'hostileDeaths',
+  'played', 'nightPlayed', 'normalPlayed', 'nights', 'sleeps', 'deaths', 'hostileDeaths',
   'essenceKills', 'essenceMined', 'essenceFaded'
 ];
 
@@ -139,7 +141,7 @@ function bump(name, amount = 1) {
  * the sky says so, and `beacons` how many are lit, whoever lit them: counting
  * the change here catches a beacon lit by another player in co-op too.
  */
-export function updatePacing(dt, { playing, night, beacons }) {
+export function updatePacing(dt, { playing, night, beacons, difficulty = 'hard' }) {
   if (record.fromBeacon == null) {
     record.fromBeacon = beacons;
     record.beacons = beacons;
@@ -162,6 +164,7 @@ export function updatePacing(dt, { playing, night, beacons }) {
   if (playing && dt > 0) {
     bump('played', dt);
     if (night) bump('nightPlayed', dt);
+    if (difficulty === 'normal') bump('normalPlayed', dt);
     if (night && wasNight === false) bump('nights');
   }
   wasNight = night;
@@ -206,6 +209,7 @@ function segmentBetween(from, to) {
   return {
     minutes: minutes(delta('played')),
     nightMinutes: minutes(delta('nightPlayed')),
+    normalMinutes: minutes(delta('normalPlayed')),
     nights: delta('nights'),
     sleeps: delta('sleeps'),
     deaths: delta('deaths'),

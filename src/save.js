@@ -29,8 +29,9 @@ import { clearWorldDirty, world } from './chunks.js';
 import { playerCollidesAt } from './collision.js';
 import {
   AIR_MAX, BURN_SECONDS, CHUNK_SIZE, EXHAUSTION_THRESHOLD, HUNGER_MAX, SATURATION_ON_RESPAWN, WORLD_HEIGHT,
-  WORLD_SEED, clamp
+  OLD_SAVE_DIFFICULTY, WORLD_SEED, clamp
 } from './config.js';
+import { isDifficulty, restoreWorldDifficulty, worldDifficulty } from './difficulty.js';
 import { beaconsActivatedCount, restoreBeaconProgress, setSpawnPoint0, spawnPoint } from './beacons.js';
 import { essenceCount, setEssence } from './essence.js';
 import { syncHeldAngles } from './held.js';
@@ -138,6 +139,11 @@ import { DEFAULT_WORLD_ID, activeWorld, registerWorldKey, worldKey } from './wor
  * Gunpowder, TNT (a block, id 64) and the explosive arrow ride schema 8 as
  * well: new ids and nothing else. A lit charge is not saved; its block stays
  * TNT until it blows, so a save taken mid-fuse holds an unlit TNT.
+ *
+ * The difficulty setting rides schema 8 as well: `difficulty` is 'normal' or
+ * 'hard'. A save without it was played before the setting existed, on the
+ * game every save before it knew, so it reads as Hard. A world with no save
+ * at all is new and starts on Normal.
  */
 export const SAVE_KEY = 'voxelcraft:world:v7';
 export const LEGACY_SAVE_KEYS = [
@@ -316,6 +322,8 @@ export function serializeSharedWorld() {
     time: dayTime,
     sp0: spawnPoint(),
     beacons: beaconsActivatedCount(),
+    // The host's difficulty setting is the room's.
+    difficulty: worldDifficulty(),
     // The room's one purse, which the host keeps.
     essence: essenceCount(),
     spawn: { x: saveSpawn.x, z: saveSpawn.z },
@@ -361,6 +369,8 @@ function serializeWorldSave() {
     // of the five beacons are already lit.
     sp0: spawnPoint(),
     beacons: beaconsActivatedCount(),
+    // The world's difficulty setting, Normal or Hard.
+    difficulty: worldDifficulty(),
     // Where a bed last claimed the player, if anywhere: the respawn point
     // outlives both the session and the bed that set it.
     spawn: { x: saveSpawn.x, z: saveSpawn.z },
@@ -660,6 +670,16 @@ export function restoreSavedBeacons(save) {
   const sp0 = save.sp0;
   if (sp0 && Number.isFinite(sp0.x) && Number.isFinite(sp0.z)) setSpawnPoint0(sp0);
   restoreBeaconProgress(save.beacons);
+}
+
+/**
+ * Puts the world's difficulty setting back. A record without one was written
+ * before the setting existed, on Hard; no record at all leaves the new
+ * world's Normal in place.
+ */
+export function restoreSavedDifficulty(save) {
+  if (!save) return;
+  restoreWorldDifficulty(isDifficulty(save.difficulty) ? save.difficulty : OLD_SAVE_DIFFICULTY);
 }
 
 export function formatSavedAt(timestamp) {

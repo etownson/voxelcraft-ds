@@ -1213,6 +1213,28 @@ sticks make three ladders.
 - Mobs do not climb; the raycast and outline are whole cells; the plank itself has no
   collision
 
+## Difficulty
+
+Each world has a difficulty setting, **Normal** or **Hard**, chosen any time from
+Settings → World (`DIFFICULTY_LEVELS` in `src/config.js`, kept by `src/difficulty.js`).
+
+- **Hard** is the game as it was built and tuned: every number in this document.
+- **Normal** makes the fighting half the trouble. A hostile's blow to a walker does half
+  (a bite, a skeleton's arrow, a creeper's blast), and a hostile spawns with half the
+  health it would have on Hard, so it goes down in about half the blows. Everything
+  else is the same on both: the ground's difficulty still scales hostiles on top of the
+  setting, and spawns, hunger, falls, lava, drowning, the essence a kill pays and the
+  kills a beacon asks for do not change. A creeper's blast against other mobs and TNT,
+  which is the player's own, hit as hard on both.
+- The setting takes hold at once. A change mid-fight rescales the hostiles already out,
+  each keeping the share of its health it had.
+- It belongs to the world: the save carries it (`difficulty`, riding schema 8). A new
+  world starts on Normal; a save from before the setting existed was played on Hard and
+  loads as Hard. In co-op the host's world decides for the whole room, since every blow
+  is worked out on the host; a guest's Settings shows the host's choice, unchangeable.
+- The playtest log counts the minutes played on Normal for each beacon
+  (`normalMinutes`), and `tools/pace-estimate.js` models the world's current setting.
+
 ## Animals and mobs
 
 Mobs are entities separate from the voxel grid, built from box geometry with
@@ -1799,6 +1821,7 @@ repository and the page:
     src/intro.js        the first-spawn scene: black, beam glimmers, flash, focus, bars
     src/combat.js       the crosshair's mob ray, swings and shearing
     src/mob.js          animals, hostiles, spawning, explosions
+    src/difficulty.js   the world's difficulty setting, Normal or Hard
     src/tnt.js          lit TNT: fuses, the flash, the blast through a seam
     src/fx.js           particles, embers, ambient sound
     src/held.js         the held-item view model
@@ -1881,7 +1904,9 @@ the playtest log (`src/pacing.js`): real minutes played for each beacon, measure
 from the one before it, with the nights begun and slept through, deaths, hostile
 deaths and essence from kills, from ore and lost to fading. It also says whether a
 debug verb, the give shelf, the essence grant, the time keys or the tour bent the
-run; `resetPacing()` starts it over. The log keeps its own record beside the save,
+run, and how many of each beacon's minutes were played on Normal; `resetPacing()`
+starts it over. `difficulty()` answers the world's difficulty setting and
+`setDifficulty('normal' | 'hard')` changes it, as the Settings button does. The log keeps its own record beside the save,
 never in it. `startAtBeacon(n)` is the stage preset for testers: the world becomes
 one where beacon n (1 to 5) has just been lit, with every beacon before it running,
 the kit a player would carry at that point (`src/presets.js`: wood tools at beacon

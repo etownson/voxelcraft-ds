@@ -37,6 +37,9 @@
 import { playMenuClickSound } from './audio.js';
 import { beaconSites, beaconsActivatedCount, nextBeacon } from './beacons.js';
 import { debugEnabled } from './debug.js';
+import {
+  onWorldDifficultyChanged, setWorldDifficulty, worldDifficulty, worldDifficultyLabel
+} from './difficulty.js';
 import { essenceCount } from './essence.js';
 import { buildJournalBody, journalTitle } from './journal.js';
 import { PAD_BUTTON, gamepadState, overlayEl, startFromOverlay } from './input.js';
@@ -68,6 +71,8 @@ const missionStatusEl = document.getElementById('menu-mission-status');
 const waypointListEl = document.getElementById('waypoint-list');
 const waypointLabelInput = document.getElementById('waypoint-label');
 const waypointSaveButton = document.getElementById('waypoint-save');
+const difficultyToggle = document.getElementById('difficulty-toggle');
+const difficultyNote = document.getElementById('difficulty-note');
 const fpsToggle = document.getElementById('fps-toggle');
 const coordsToggle = document.getElementById('coords-toggle');
 const cameraAssistToggle = document.getElementById('camera-assist-toggle');
@@ -136,7 +141,9 @@ const menuActions = {
   /** Hand this world to the browser as a file; answers a status line. */
   downloadWorld: () => null,
   /** Read a downloaded world back in and go there; answers (a promise of) an error line or null. */
-  loadWorldFile: async () => null
+  loadWorldFile: async () => null,
+  /** Whether this page may not change the difficulty: a co-op guest plays the host's. */
+  difficultyLocked: () => false
 };
 
 /** main.js hands the menu the verbs it cannot do itself. */
@@ -217,7 +224,7 @@ function showPage(name) {
   if (name === 'home') paintHome();
   if (name === 'worlds') paintWorlds();
   if (name === 'waypoints') paintWaypoints();
-  if (name === 'settings') { paintFpsToggle(); paintCoordsToggle(); paintCameraAssistToggle(); paintLockOnAssistToggle(); paintAutoJumpToggle(); }
+  if (name === 'settings') { paintDifficultyToggle(); paintFpsToggle(); paintCoordsToggle(); paintCameraAssistToggle(); paintLockOnAssistToggle(); paintAutoJumpToggle(); }
   if (name === 'coop') paintCoopName();
   pagesEl.scrollTop = 0;
   paintHints();
@@ -645,6 +652,29 @@ worldFileInput.addEventListener('change', async () => {
   const error = await menuActions.loadWorldFile(file);
   if (error) worldStatus(error, true);
 });
+
+/* ---------- The world's difficulty ---------- */
+
+/* Normal or Hard, flipped by one button. It is the world's, not the
+   browser's: the page saves it with the world, and a co-op guest only shows
+   the host's. */
+function paintDifficultyToggle() {
+  const hard = worldDifficulty() === 'hard';
+  const locked = !!menuActions.difficultyLocked();
+  difficultyToggle.setAttribute('aria-pressed', hard ? 'true' : 'false');
+  difficultyToggle.textContent = worldDifficultyLabel();
+  difficultyToggle.disabled = locked;
+  difficultyNote.textContent = locked
+    ? 'Set by the host: everyone in the room plays their world’s difficulty.'
+    : 'Normal: monsters hit half as hard and go down in half the hits. Hard: the game as it was built. Saved with this world; change it any time.';
+}
+
+difficultyToggle.addEventListener('click', () => {
+  if (!freshPick(difficultyToggle) || menuActions.difficultyLocked()) return;
+  setWorldDifficulty(worldDifficulty() === 'hard' ? 'normal' : 'hard');
+});
+onWorldDifficultyChanged(() => paintDifficultyToggle());
+paintDifficultyToggle();
 
 /* ---------- Display settings ---------- */
 

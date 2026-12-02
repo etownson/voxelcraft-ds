@@ -29,7 +29,7 @@ import {
 } from './archery.js';
 import {
   announceArrow, announceArrowBurst, announceBeacon, announceDropCount, announceDropGone, announceExplosion,
-  announceMobKilled, announceSleep, announceTntLit, announceToss, claimDrop, coopMenuHolders, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
+  announceDifficulty, announceMobKilled, announceSleep, announceTntLit, announceToss, claimDrop, coopMenuHolders, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
   isCoopGuest, isCoopHost, isRemoteWalker, joinHostWorld, leaveCoop, sendEssence, sendLoot, setCoopView,
   shareEssence, startHosting,
   updateCoop
@@ -124,7 +124,7 @@ import {
 import {
   hostileCap, MOB_SPAWN_MAX_RADIUS, MOB_SPAWN_MIN_RADIUS, mobCap, passiveCap,
   PASSIVE_SPAWN_RADIUS, countMobs, damageMob, explode, herdRollReady, hostileSpawnTally, mobs, setMobWorld,
-  setTntCatcher, sightClear, spawnMob,
+  rescaleHostileHealth, setTntCatcher, sightClear, spawnMob,
   trySpawnHostile, trySpawnPassive, updateMobs, zeroSpawnTally
 } from './mob.js';
 import { markMenuWorldEntered, menuState, padMenuTick, paintMenuCoop, paintMenuMission, setMenuActions } from './menu.js';
@@ -139,6 +139,9 @@ import {
 } from './pacing.js';
 import { PRESET_STAGES, stageKit } from './presets.js';
 import {
+  isDifficulty, mobHealthFactorOf, onWorldDifficultyChanged, setWorldDifficulty, worldDifficulty
+} from './difficulty.js';
+import {
   aimPlayer, applyLook, player, setAirPainter, setDamageFlash, setHealthPainter, setHungerPainter, view
 } from './player.js';
 import { camera, renderer, scene, skyDome } from './render.js';
@@ -146,7 +149,7 @@ import {
   ACTIVE_SAVE_KEY, LEGACY_SAVE_KEYS, SAVE_KEY, SAVE_SCHEMA, applySavedBlockEntities, applySavedEdits,
   coopGuestKey, forgetSavedWorld, migrateSave, newerSaveFound, setSaveTarget, formatSavedAt, hasCurrentSave, hasLegacySave, onSaveWritten,
   readSavedWorld, rememberSavedWorld, restoreSavedArmour, restoreSavedBeacons,
-  restoreSavedEssence,
+  restoreSavedDifficulty, restoreSavedEssence,
   restoreSavedInventory,
   restoreSavedPlayer, resumeAutosave, saveReport, saveWorld, setSaveArrival, setSaveSpawn,
   saveTargetKey, stopAutosave, updateSaveLoop
@@ -416,7 +419,8 @@ function initSaveUi(hasSavedWorld) {
     switchWorld: goToWorld,
     createWorld: makeWorld,
     downloadWorld,
-    loadWorldFile
+    loadWorldFile,
+    difficultyLocked: () => isCoopGuest()
   });
   if (hasSavedWorld) {
     saveStatusEl.textContent = 'Saved world found';
@@ -484,6 +488,16 @@ setMobWorld({
     announceMobKilled(mob);
   },
   exploded: announceExplosion
+});
+
+/* The world's difficulty setting changed, from the menu, the debug verb or
+ * the host's word: the hostiles already out keep their share of health at the
+ * new strength, a host tells the room, and the world is saved with it. A
+ * guest's own record never carries the room's setting back home. */
+onWorldDifficultyChanged((next, previous) => {
+  rescaleHostileHealth(mobHealthFactorOf(next) / mobHealthFactorOf(previous));
+  announceDifficulty(next);
+  if (!isCoopGuest()) saveWorld();
 });
 
 /* An arrow that finds the walker hurts them the way a bite does. */
@@ -876,6 +890,9 @@ const loadedSave = hostWorld
    beside their own record for the room, everyone else per world. */
 registerWorldKey(PACING_BASE);
 loadPacing(hostWorld ? coopGuestKey(coopJoinCode) + ':pacing' : worldKey(PACING_BASE));
+// The difficulty setting before any mob is made: a saved world keeps its
+// own, one saved before the setting existed is Hard, a new one is Normal.
+restoreSavedDifficulty(loadedSave);
 if (loadedSave) {
   applySavedEdits(world, loadedSave);
   applySavedBlockEntities(world, loadedSave);
@@ -1311,6 +1328,17 @@ window.__voxelcraft = {
    */
   pacing() {
     return pacingReport();
+  },
+  /** The world's difficulty setting: 'normal' or 'hard'. */
+  difficulty() {
+    return worldDifficulty();
+  },
+  /** Sets the world's difficulty ('normal' or 'hard'); a co-op guest plays the host's. */
+  setDifficulty(name) {
+    if (!isDifficulty(name)) return 'Difficulty is normal or hard.';
+    if (isCoopGuest()) return 'A guest plays the host’s difficulty.';
+    setWorldDifficulty(name);
+    return worldDifficulty();
   },
   /** Starts the playtest log over from this moment, for a clean timed run. */
   resetPacing() {
@@ -2893,7 +2921,8 @@ function animate(now) {
   updatePacing(dt, {
     playing: overlayEl.classList.contains('hidden') && !introActive() && !heldBy.length,
     night: isNight(),
-    beacons: beaconsActivatedCount()
+    beacons: beaconsActivatedCount(),
+    difficulty: worldDifficulty()
   });
   skyDome.position.copy(camera.position);
   renderGame();
