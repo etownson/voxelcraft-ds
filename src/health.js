@@ -32,7 +32,7 @@ import {
 import { triggerHeldSwing } from './held.js';
 import { tryPlaceSelectedBlock } from './interaction.js';
 import {
-  armorAbsorbed, armorDefense, consumeSelectedItem, getSelectedStack, wearArmour,
+  armorAbsorbed, armorDefense, armorToughness, consumeSelectedItem, getSelectedStack, wearArmour,
   wornRespiration
 } from './inventory.js';
 import {
@@ -79,7 +79,7 @@ export function damagePlayer(amount, cause = 'unknown') {
   // a position to block.
   const piercing = cause === 'starving' || cause === 'drown';
   const defense = piercing ? 0 : armorDefense();
-  const absorbed = armorAbsorbed(defense, amount);
+  const absorbed = armorAbsorbed(defense, amount, piercing ? 0 : armorToughness());
   if (absorbed > 0) wearArmour(absorbed);
   if (!piercing) addExhaustion(EXHAUSTION.hurt);
 

@@ -113,7 +113,15 @@ beacon 1 runs.
 
 Enemy difficulty scales with an enemy's distance along the X and Z axes from SP0, taken
 where it spawned. Enemies only start scaling along the Y axis as well once they are below
-sea level. Difficulty scales spawn frequency, health and attack damage.
+sea level. Difficulty scales the size of the night's crowd, spawn frequency, health and
+attack damage.
+
+The aim is pressure and release, not a steady climb. Walking out from the last lit
+beacon gets harder until the walker's kit is behind the ground; the next tier of gear
+(enchanted wood, then iron, then enchanted iron, then diamond) should then land as a
+clear relief, which the ground slowly eats again. The gear steps are sized for that:
+the iron and enchanted iron swords step wider than wood and stone, and armour
+toughness keeps the better sets blocking as the far ground's hits grow (see Armour).
 
 The X/Z part is tied to the beacons, not to raw blocks, so it climbs through the whole
 mission however long the legs are. SP0's ground asks for 0, and each monument's ground for
@@ -654,11 +662,13 @@ not modelled.
 
 Combat: left click while a mob is under the crosshair within reach attacks it, with
 knockback and an attack cooldown. Swords hit hardest, with their own damage table
-(`SWORD_DAMAGE`): wood 6, stone 10, iron 14, diamond 18. Any other tool hits for
+(`SWORD_DAMAGE`): wood 6, stone 10, iron 15, diamond 21. Any other tool hits for
 `round(attack damage × 0.7)`, at least 2, and a bare hand for 1. The sword numbers run
 well above Minecraft's so that a sword is the clear answer to a zombie's 20 health
-(two blows of diamond, four of wood), and so that the enchanted swords (see
-Enchanting) have a step above each tier. `tryShearMob` is the one
+(one blow of diamond, four of wood), and so that the enchanted swords (see
+Enchanting) have a step above each tier. Iron and diamond step wider than wood and
+stone so the upgrade is felt where it arrives: on beacon 3's ground a skeleton (44
+health) takes five blows of an enchanted wood sword and three of iron. `tryShearMob` is the one
 interaction wired to both buttons (see Shearing).
 
 ## Held item view
@@ -743,19 +753,23 @@ Leather, iron and diamond sets, one piece per slot. Durability is Minecraft's; t
 defence numbers are this game's own, about twice Minecraft's, so the enchanted sets
 (see Enchanting) have room above every tier:
 
-| Material | Defence (H/C/L/B) | Full set | Durability (H/C/L/B) |
-| --- | --- | --- | --- |
-| Leather | 2 / 6 / 4 / 2 | 14 | 55 / 80 / 75 / 65 |
-| Iron | 4 / 10 / 6 / 4 | 24 | 165 / 240 / 225 / 195 |
-| Diamond | 6 / 14 / 10 / 6 | 36 | 363 / 528 / 495 / 429 |
+| Material | Defence (H/C/L/B) | Full set | Toughness (set) | Durability (H/C/L/B) |
+| --- | --- | --- | --- | --- |
+| Leather | 2 / 6 / 4 / 2 | 14 | 0 | 55 / 80 / 75 / 65 |
+| Iron | 4 / 10 / 6 / 4 | 24 | 2 | 165 / 240 / 225 / 195 |
+| Diamond | 6 / 14 / 10 / 6 | 36 | 8 | 363 / 528 / 495 / 429 |
 
 Worn defence is capped at 42 (`ARMOR_MAX_DEFENSE`, a full enchanted diamond set) and
 scaled onto Minecraft's 20-point range before the formula reads it:
 `p = min(42, defence) × 20 / 42`, then damage absorbed is
-`amount * min(20, max(p / 5, p - amount / 2)) / 25`. Full enchanted diamond therefore
-blocks what full diamond blocks in Minecraft, and each tier and each enchantment below it
-visibly blocks less. Against a 3-damage zombie hit a full set blocks about: leather 21%,
-iron 40%, diamond 63%, enchanted leather 30%, enchanted iron 51%, enchanted diamond 74%.
+`amount * min(20, max(p / 5, p - amount / (2 + toughness / 4))) / 25`, Minecraft's own
+formula with its armour toughness. Each tier and each enchantment visibly blocks more
+than the one below it. The `amount` term is why toughness matters: the far ground's hits
+are bigger, and without toughness a big hit pushes through most of a set, so an upgrade
+felt smaller the farther out it was worn. Toughness is summed over the worn pieces (set
+totals above, and 1 / 6 / 12 for enchanted leather / iron / diamond). Against a
+skeleton's 5-damage arrow on beacon 3's ground a full set blocks about: leather 17%,
+enchanted leather 27%, iron 38%, enchanted iron 51%.
 Each hit costs one random worn piece four durability per point absorbed, so a set wears
 unevenly, and a piece that runs out un-equips itself. The HUD draws the set as ten
 shields above the hunger bar, one per two scaled points, so ten full shields mean a full
@@ -1116,11 +1130,12 @@ Enchanted numbers:
 
 | Item | Wood | Stone | Iron | Diamond | Leather |
 | --- | --- | --- | --- | --- | --- |
-| Sword damage | 9 | 13 | 17 | 21 | — |
+| Sword damage | 9 | 13 | 20 | 24 | — |
 | Bow damage (full draw) | 34 | — | 44 | 54 | — |
 | Tool mining speed | 3.0 | 5.0 | 7.0 | 10.0 | — |
 | Tool attack damage field | 3.0 | 4.0 | 6.0 | 8.0 | — |
 | Defence (H/C/L/B) | — | — | 5 / 12 / 8 / 5 | 7 / 16 / 12 / 7 | 3 / 8 / 5 / 3 |
+| Toughness (set) | — | — | 6 | 12 | 1 |
 | Respiration (helmet) | — | — | II | III | I |
 
 A full enchanted diamond set is the 42 points the armour formula is scaled to, so it
@@ -1212,8 +1227,9 @@ walking, so a crowd stands round the player in a ring instead of merging into on
 
 Population is a budget:
 
-- `MOB_CAP` 19 total for one walker, split into a herd cap of 8 and `HOSTILE_CAP` 8
-  that add up to no more than the total with no reservations — a healthy herd can
+- `MOB_CAP` 20 total for one walker, split into a herd cap of 8 and a hostile cap
+  of at most `HOSTILE_CAP_MAX` 9 that add up to no more than the total with no
+  reservations — a healthy herd can
   never decide how dangerous the night is. The total is always the two caps plus 3.
   The herd cap was 5, and at 5 a walk across green country could pass with no animal
   in sight. It went to 10, but with a refill sweep around every walker that fed a busy
@@ -1243,8 +1259,15 @@ Population is a budget:
 - Zombies spawn on solid ground at night or in dark places — the light level at the
   spot below a threshold, so unlit caves spawn zombies even at noon and torch-lit
   areas are safe — in a band 20 to 48 blocks around the player. Night arrives in
-  batches: up to three hostiles per 1.4 s after dark (one per 3.6 s by day), with the
-  night's candidates weighted 85% to the surface. Creepers spawn rarely under the same
+  batches: up to three hostiles per 1.4 s after dark (one per 3.6 s by day), divided by
+  1 + 0.2 × difficulty, with the night's candidates weighted 85% to the surface. The
+  hostile cap grows with the ground the walker stands on: 5 + difficulty, rounded, at
+  most 9 — about 5 near SP0, 7 at beacon 3, 8 at beacon 4. It was a flat 8 with the
+  refill leaning twice as hard on difficulty, which kept the cap full from beacon 3
+  on: a kill was replaced before it hit the ground. Now every hostile a walker kills
+  holds the next spawn pass back 3 s, up to 10 s, so clearing a pack quickly buys a
+  breather and a slow fight still refills. Deaths from sunlight, fire and lava buy
+  nothing. Creepers spawn rarely under the same
   conditions. Spiders (after beacon 2) and skeleton archers (after beacon 3) join the
   same spawns as the mission goes on; Archery and the night's newcomers describes
   them, the bow and its arrows
@@ -1316,7 +1339,7 @@ The night grows with the mission. Before beacon 2 a hostile spawn is a creeper 1
 
 **Spiders** (beacon 2). 16 health, quick, wide and low: 1.28 blocks across, wider than one block. A spider climbs any wall it runs into while it walks. It bites for 2 on a one-second cooldown. Sunlight does not burn it. Out under the daytime sky it hunts nobody unless it is hit, and then it stays angry for twelve seconds. In a dark cave it hunts as it would at night. It drops 0–2 string.
 
-**Skeleton archers** (beacon 3). 20 health. Within 24 blocks a skeleton holds its distance instead of closing it: it walks in from beyond 13 blocks, backs away inside 6, and in between circles the walker, changing side every few seconds. With a clear line of sight within 18 blocks it looses an arrow about every 2.2 seconds. The arrow aims high by the drop its flight will take and wobbles a little, and hits for 3 before difficulty scaling. Skeletons burn in sunlight like zombies. A skeleton drops 0–2 arrows, and its arrows that miss stick where they land and are gone after four seconds.
+**Skeleton archers** (beacon 3). 20 health. Within 24 blocks a skeleton holds its distance instead of closing it: it walks in from beyond 13 blocks, backs away inside 6, and in between circles the walker, changing side every few seconds. With a clear line of sight within 18 blocks it looses an arrow about every 2.6 seconds. Archers take turns: after any skeleton looses at a walker, no other looses at that walker for 0.9 s, so two side by side alternate instead of landing one double blow. The arrow aims high by the drop its flight will take and wobbles a little, and hits for 2.5 before difficulty scaling: 5 on beacon 3's ground. It was 3 every 2.2 s, and with leather on, two archers emptied the health bar in about four seconds. Skeletons burn in sunlight like zombies. A skeleton drops 0–2 arrows, and its arrows that miss stick where they land and are gone after four seconds.
 
 **The bow.** Hold the use button (right click, or the left trigger) to draw, and let go to shoot. A full draw takes a second. A full draw shoots an arrow at 42 blocks a second, and a partial draw shoots slower and weaker in proportion. There are three bows: wood (beacon 2) hits for 26 at full draw, iron (beacon 3) for 36 and diamond (beacon 4) for 46. A full draw is worth what the sword it stands beside (stone, iron, diamond: 10, 14, 18) deals over the same second at its 0.38-second swing, so the bow keeps pace with the sword second for second. What range costs is arrows, a second of standing still to draw, and a third ingot or diamond in the recipe, not damage. A draw under a tenth of the way lets go without shooting. Each shot spends one arrow from anywhere in the pack and one of the bow's uses: 384 for wood (Minecraft's), 768 for iron and 1536 for diamond. Without arrows the bow says so. Arrows fall under gravity. The walker's arrows that miss land as an arrow item to pick up again, and one that hits is spent. The bow mines nothing and swings in melee like any tierless tool. Without pointer lock the right button is the look drag, so a right click there shoots a full draw at once.
 

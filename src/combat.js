@@ -133,10 +133,15 @@ export function updateMobTarget() {
   return currentMobTarget;
 }
 
-/** What each tier of sword takes off a mob per blow. Any other tool does less. */
-export const SWORD_DAMAGE = Object.freeze({ wood: 6, stone: 10, iron: 14, diamond: 18 });
+/**
+ * What each tier of sword takes off a mob per blow. Any other tool does less.
+ * Iron and up step wider than wood and stone, so each upgrade is felt on the
+ * ground it arrives for: on beacon 3's ground a skeleton takes five blows from
+ * an enchanted wood sword and three from iron.
+ */
+export const SWORD_DAMAGE = Object.freeze({ wood: 6, stone: 10, iron: 15, diamond: 21 });
 /** The same blow from an enchanted sword. */
-export const ENCHANTED_SWORD_DAMAGE = Object.freeze({ wood: 9, stone: 13, iron: 17, diamond: 21 });
+export const ENCHANTED_SWORD_DAMAGE = Object.freeze({ wood: 9, stone: 13, iron: 20, diamond: 24 });
 /** Seconds between swings, whatever is in hand. */
 export const ATTACK_COOLDOWN = 0.38;
 

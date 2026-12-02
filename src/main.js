@@ -122,7 +122,7 @@ import {
   inventoryHasRoom, selectSlot, setArmorPainter, setPackPainter, unequipSlot
 } from './inventory.js';
 import {
-  HOSTILE_CAP, MOB_SPAWN_MAX_RADIUS, MOB_SPAWN_MIN_RADIUS, mobCap, passiveCap,
+  hostileCap, MOB_SPAWN_MAX_RADIUS, MOB_SPAWN_MIN_RADIUS, mobCap, passiveCap,
   PASSIVE_SPAWN_RADIUS, countMobs, damageMob, explode, herdRollReady, hostileSpawnTally, mobs, setMobWorld,
   setTntCatcher, sightClear, spawnMob,
   trySpawnHostile, trySpawnPassive, updateMobs, zeroSpawnTally
@@ -1483,7 +1483,7 @@ window.__voxelcraft = {
    */
   spawnReport() {
     return {
-      caps: { total: mobCap(), passive: passiveCap(), hostile: HOSTILE_CAP },
+      caps: { total: mobCap(), passive: passiveCap(), hostile: hostileCap() },
       live: { total: mobs.length, passive: countMobs(false), hostile: countMobs(true) },
       night: isNight(),
       band: [MOB_SPAWN_MIN_RADIUS, MOB_SPAWN_MAX_RADIUS],
@@ -1652,9 +1652,9 @@ window.__voxelcraft = {
     });
     return { defense: armorDefense(), worn };
   },
-  /** How much of a hit a given defence would absorb, Minecraft's formula. */
-  armorAbsorb(defense, amount) {
-    return armorAbsorbed(Number(defense) || 0, Number(amount) || 0);
+  /** How much of a hit a given defence (and toughness) would absorb, Minecraft's formula. */
+  armorAbsorb(defense, amount, toughness = 0) {
+    return armorAbsorbed(Number(defense) || 0, Number(amount) || 0, Number(toughness) || 0);
   },
   /** Equips the stack in an inventory slot, the way shift-click does. */
   equip(slotIndex) {
@@ -2679,7 +2679,7 @@ window.__voxelcraft = {
         total: mobs.length,
         passive: countMobs(false),
         hostile: countMobs(true),
-        caps: { total: mobCap(), passive: passiveCap(), hostile: HOSTILE_CAP },
+        caps: { total: mobCap(), passive: passiveCap(), hostile: hostileCap() },
         entities: mobs.map((mob) => this.mobInfo(mob))
       },
       heldItem: (() => {

@@ -825,15 +825,15 @@ export const ARMOR_BAR_SHIELDS = 10;
 export const ARMOR_MATERIALS = {
   leather: {
     material: 'leather',
-    defense: [2, 6, 4, 2], durability: [55, 80, 75, 65]
+    defense: [2, 6, 4, 2], durability: [55, 80, 75, 65], toughness: 0
   },
   iron: {
     material: 'iron_ingot',
-    defense: [4, 10, 6, 4], durability: [165, 240, 225, 195]
+    defense: [4, 10, 6, 4], durability: [165, 240, 225, 195], toughness: 0.5
   },
   diamond: {
     material: 'diamond',
-    defense: [6, 14, 10, 6], durability: [363, 528, 495, 429]
+    defense: [6, 14, 10, 6], durability: [363, 528, 495, 429], toughness: 2
   }
 };
 
@@ -844,7 +844,7 @@ for (const [tier, stats] of Object.entries(ARMOR_MATERIALS)) {
       name: capital(tier) + ' ' + piece.label,
       kind: 'armor', armorSlot: piece.slot, tier,
       stack: 1, durability: stats.durability[index],
-      defense: stats.defense[index]
+      defense: stats.defense[index], toughness: stats.toughness
     });
   });
 }
@@ -866,6 +866,15 @@ const ENCHANTED_ARMOR_DEFENSE = {
   iron: [5, 12, 8, 5],
   diamond: [7, 16, 12, 7]
 };
+/**
+ * Toughness per enchanted piece; the plain pieces carry theirs in
+ * ARMOR_MATERIALS. Toughness is what keeps a set blocking when the hits get
+ * big (see `armorAbsorbed`), so it is the part of an upgrade that is felt out
+ * on the far ground. Full sets: leather 0, enchanted leather 1, iron 2,
+ * enchanted iron 6, diamond 8, enchanted diamond 12. The big step is into
+ * enchanted iron, which is meant to arrive as relief after a stretch in plain iron.
+ */
+const ENCHANTED_ARMOR_TOUGHNESS = { leather: 0.25, iron: 1.5, diamond: 3 };
 /**
  * Respiration on the enchanted helmets, one level per tier as the defence
  * climbs: I, II and III, Minecraft's whole range. Level L makes the lung last
@@ -907,6 +916,7 @@ for (const tier of Object.keys(ARMOR_MATERIALS)) {
   ARMOR_PIECES.forEach((piece, index) => {
     defineEnchanted(ITEMS.get(tier + '_' + piece.piece), {
       defense: ENCHANTED_ARMOR_DEFENSE[tier][index],
+      toughness: ENCHANTED_ARMOR_TOUGHNESS[tier],
       ...(piece.slot === 'head' ? { respiration: ENCHANTED_HELMET_RESPIRATION[tier] } : {})
     });
   });

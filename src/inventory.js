@@ -72,6 +72,17 @@ export function armorDefense() {
   return total;
 }
 
+/** The armour toughness the worn set adds up to: 0 bare or in plain leather. */
+export function armorToughness() {
+  let total = 0;
+  for (const stack of armorSlots) {
+    if (!stack) continue;
+    const item = ITEMS.get(stack.id);
+    if (item && item.kind === 'armor') total += item.toughness || 0;
+  }
+  return total;
+}
+
 /** The Respiration level of the worn helmet: 0 without an enchanted one. */
 export function wornRespiration() {
   const stack = armorSlots[ARMOR_SLOTS.indexOf('head')];
@@ -226,11 +237,14 @@ export function countInventoryItem(itemId) {
  * incoming hit, and heavy hits get through proportionally more of them. The
  * worn points are scaled onto the formula's 20-point range first, so the
  * game's larger defence numbers keep Minecraft's balance at the top.
+ * Toughness is Minecraft's too: it softens how much a heavy hit gets through,
+ * so the better sets keep blocking as the far ground's hits grow.
  */
-export function armorAbsorbed(defense, amount) {
+export function armorAbsorbed(defense, amount, toughness = 0) {
   if (defense <= 0) return 0;
   const points = armorDefenseScaled(defense);
-  const factor = Math.min(20, Math.max(points / 5, points - amount / 2)) / 25;
+  const heavy = amount / (2 + Math.max(0, toughness) / 4);
+  const factor = Math.min(20, Math.max(points / 5, points - heavy)) / 25;
   return amount * factor;
 }
 

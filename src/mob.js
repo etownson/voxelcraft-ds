@@ -133,9 +133,27 @@ const PASSIVE_SCALE = 0.75;
  */
 export const PASSIVE_CAP_PER_WALKER = 5;
 const PASSIVE_CAP_WALKERS = 4;
-export const HOSTILE_CAP = 8;
+/**
+ * The night's crowd grows with the ground rather than sitting at one number:
+ * HOSTILE_CAP_BASE near SP0, one more per point of difficulty, so about 6 at
+ * beacon 2, 7 at beacon 3 and 8 at beacon 4, and never more than
+ * HOSTILE_CAP_MAX. A flat 8 everywhere meant the first nights were as crowded
+ * as the far ones and only the refill got faster, so the far ground had no
+ * crowd of its own to grow into. `hostileCap()` is the live one.
+ */
+const HOSTILE_CAP_BASE = 5;
+export const HOSTILE_CAP_MAX = 9;
 /** The base total, for one walker. `mobCap()` is the live one. */
-export const MOB_CAP = Math.round(PASSIVE_SCALE * PASSIVE_CAP) + HOSTILE_CAP + MOB_CAP_HEADROOM;
+export const MOB_CAP = Math.round(PASSIVE_SCALE * PASSIVE_CAP) + HOSTILE_CAP_MAX + MOB_CAP_HEADROOM;
+/**
+ * A hostile a walker kills holds the next spawn pass back this many seconds,
+ * up to HOSTILE_LULL_MAX in all. Without it the cap refilled the moment a kill
+ * freed a slot, so a fight never ended, it only went on. Now clearing a pack
+ * quickly buys a quiet stretch to heal, loot and mend a wall, and a slow fight
+ * still refills: pressure, then a release the walker earned.
+ */
+const HOSTILE_KILL_LULL = 3;
+const HOSTILE_LULL_MAX = 10;
 const MOB_SALT = 0x4D0B5A17;
 /**
  * A chunk only earns its herd roll while the player is this close, which is
@@ -181,7 +199,7 @@ const MOB_DESPAWN_DISTANCE = 96;
 /**
  * Within that, an idle hostile this far out is given a chance to give up and
  * vanish. Hostiles that settled into a cave under the player's base used to hold
- * every slot in HOSTILE_CAP forever: sheltered mobs are exempt from burning, and
+ * every slot in the hostile cap forever: sheltered mobs are exempt from burning, and
  * the despawn test only looked at horizontal distance, so a zombie sixty blocks
  * straight down read as "next to the player" and stayed for the whole session,
  * leaving night with nothing left to spawn. Anything actually chasing the player
@@ -288,9 +306,10 @@ export const MOB_DEFS = {
   // Skeleton archers join after beacon 3. They hold a distance rather than
   // closing it, circle, and shoot when they can see the walker; up close they
   // back away. Each arrow is `damage` before the ground's difficulty scales it.
+  // Archers also take turns at a walker (see SKELETON_VOLLEY_GAP).
   skeleton: {
     hostile: true, health: 20, speed: 1.7, width: 0.6, height: 1.94,
-    detection: 24, damage: 3, attackInterval: 2.2,
+    detection: 24, damage: 2.5, attackInterval: 2.6,
     ranged: { range: 18, near: 6, far: 13, speed: 26 },
     essence: { min: 4, max: 6 },
     drops: [{ id: 'arrow', min: 0, max: 2 }]
@@ -821,9 +840,12 @@ function dropMobEssence(mob, owner) {
 
 /* `owner` is whoever struck the last blow, when that was another player in
    co-op: the loot and the essence are theirs, and the drop seam takes them there. */
-function killMob(mob, owner = null) {
+function killMob(mob, owner = null, byWalker = true) {
   if (!mob || mob.dead) return;
   mob.dead = true;
+  if (mob.def.hostile && byWalker) {
+    hostileSpawnTimer = Math.min(HOSTILE_LULL_MAX, hostileSpawnTimer + HOSTILE_KILL_LULL);
+  }
   mobDeathBurst(mob);
   dropMobLoot(mob, owner);
   dropMobEssence(mob, owner);
@@ -884,7 +906,7 @@ export function damageMob(mob, amount, knockX = 0, knockZ = 0, options = {}) {
   }
 
   if (mob.health <= 0) {
-    killMob(mob, options.by ?? null);
+    killMob(mob, options.by ?? null, !options.environmental);
     return true;
   }
   return false;
@@ -1477,7 +1499,7 @@ function updateMobBurning(mob, dt) {
       mob.pos.x, mob.pos.y + mob.def.height * 0.55, mob.pos.z,
       0xff9b36, 5, 1.8
     );
-    damageMob(mob, 2, 0, 0, { soundGap: 2.6 });
+    damageMob(mob, 2, 0, 0, { soundGap: 2.6, environmental: true });
   }
 }
 
@@ -1499,7 +1521,7 @@ function updateMobLava(mob, dt) {
     if (mob.lavaTimer <= 0) {
       mob.lavaTimer = LAVA_DAMAGE_INTERVAL;
       spawnBurstParticles(mob.pos.x, mob.pos.y + half, mob.pos.z, 0xff7a1c, 6, 2.2);
-      damageMob(mob, LAVA_DAMAGE, 0, 0, { soundGap: 1.2 });
+      damageMob(mob, LAVA_DAMAGE, 0, 0, { soundGap: 1.2, environmental: true });
     }
     return;
   }
@@ -1515,7 +1537,7 @@ function updateMobLava(mob, dt) {
   if (mob.fireTimer >= BURN_INTERVAL) {
     mob.fireTimer -= BURN_INTERVAL;
     spawnBurstParticles(mob.pos.x, mob.pos.y + half, mob.pos.z, 0xff9b36, 4, 1.6);
-    damageMob(mob, BURN_DAMAGE, 0, 0, { soundGap: 2.6 });
+    damageMob(mob, BURN_DAMAGE, 0, 0, { soundGap: 2.6, environmental: true });
   }
   if (mob.fireTime <= 0) mob.fireTimer = 0;
 }
@@ -1557,14 +1579,27 @@ function archerMove(mob, dx, dz, distance, dt) {
   return { moveX: -dz * mob.strafe, moveZ: dx * mob.strafe, moveSpeed: mob.def.speed * 0.6 };
 }
 
+/**
+ * After any skeleton looses at a walker, no other may loose at that walker for
+ * this long. Two archers side by side used to land together, which the short
+ * hurt cooldown let through as one double blow; now they alternate, so a pair
+ * is a steady rain rather than a pummelling. Kept per walker, so one player's
+ * archers never hold back another's.
+ */
+const SKELETON_VOLLEY_GAP = 0.9;
+const volleyReadyAt = new WeakMap();
+
 /** A skeleton with a clear line and a ready string looses at the walker. */
 function archerShoot(mob, distance, dy) {
   const def = mob.def;
   if (mob.attackCooldown > 0 || !shootWalker) return;
   if (distance > def.ranged.range || Math.abs(dy) > 10) return;
+  const target = walkerNow();
+  if ((volleyReadyAt.get(target) ?? 0) > herdClock) return;
   if (!mobSeesWalker(mob)) return;
   mob.attackCooldown = def.attackInterval * (0.85 + Math.random() * 0.3);
-  shootWalker(mob, def.ranged.speed, mob.attack ?? def.damage, walkerNow());
+  volleyReadyAt.set(target, herdClock + SKELETON_VOLLEY_GAP);
+  shootWalker(mob, def.ranged.speed, mob.attack ?? def.damage, target);
 }
 
 function updateMobAI(mob, dt) {
@@ -1962,7 +1997,14 @@ export function passiveCap() {
 
 /** The total mob budget right now, which grows with the herd cap. */
 export function mobCap() {
-  return passiveCap() + HOSTILE_CAP + MOB_CAP_HEADROOM;
+  return passiveCap() + HOSTILE_CAP_MAX + MOB_CAP_HEADROOM;
+}
+
+/** The hostile cap on the ground a walker (the focus walker by default) stands on. */
+export function hostileCap(walker = walkerNow()) {
+  const at = walker.pos;
+  const difficulty = difficultyAt(at.x, at.y, at.z);
+  return Math.min(HOSTILE_CAP_MAX, Math.round(HOSTILE_CAP_BASE + difficulty));
 }
 
 export function countMobs(hostile) {
@@ -1978,7 +2020,8 @@ export function countMobs(hostile) {
  * batch, the hostile cap, or running out of columns to probe.
  */
 export function trySpawnHostile() {
-  if (countMobs(true) >= HOSTILE_CAP) {
+  const cap = hostileCap();
+  if (countMobs(true) >= cap) {
     hostileSpawnTally.hostile_cap++;
     return null;
   }
@@ -1988,7 +2031,7 @@ export function trySpawnHostile() {
   let placed = 0;
 
   for (let attempt = 0;
-    attempt < MOB_SPAWN_ATTEMPTS && placed < batch && countMobs(true) < HOSTILE_CAP;
+    attempt < MOB_SPAWN_ATTEMPTS && placed < batch && countMobs(true) < cap;
     attempt++) {
     const mob = spawnHostileAtRandomColumn();
     if (!mob) continue;

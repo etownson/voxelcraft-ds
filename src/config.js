@@ -410,8 +410,13 @@ export const DIFFICULTY_MAX = 6;
 export const DIFFICULTY_HEALTH_SCALE = 0.6;
 export const DIFFICULTY_DAMAGE_SCALE = 0.5;
 export const DIFFICULTY_ESSENCE_SCALE = 0.5;
-/** Hostiles show up this much more often at a difficulty, interval divided. */
-export const DIFFICULTY_SPAWN_SCALE = 0.4;
+/**
+ * Hostiles show up this much more often at a difficulty, interval divided. It
+ * was 0.4, which on beacon 3's ground refilled the night faster than anyone
+ * could thin it; the crowd's size now grows with the ground instead (see
+ * `hostileCap()` in `src/mob.js`), so the refill only has to lean a little.
+ */
+export const DIFFICULTY_SPAWN_SCALE = 0.2;
 
 /* ---------- Hunger ---------- */
 
