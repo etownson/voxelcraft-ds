@@ -201,9 +201,10 @@ export const ORE_SALT_DIAMOND = 0xD1A40;
 /**
  * Chance that a broken leaf block gives up the apple sitting in it. Minecraft's
  * own roll is 0.5%, which is one apple per two hundred leaves, so this game pays
- * out five times as often and makes felling a tree worth the trouble.
+ * out ten times as often, one per twenty leaves, and makes felling a tree worth
+ * the trouble.
  */
-export const APPLE_DROP_CHANCE = 0.025;
+export const APPLE_DROP_CHANCE = 0.05;
 
 export const SKY_ZENITH = 0x4f8fd8;
 export const SKY_HORIZON = 0xc3dbef;

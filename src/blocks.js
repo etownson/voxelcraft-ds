@@ -550,7 +550,7 @@ defineItem({ id: 'wheat', name: 'Wheat', kind: 'food', stack: 64, hunger: 2, sat
 defineItem({ id: 'bread', name: 'Bread', kind: 'food', stack: 64, hunger: 5, saturation: 6 });
 // The apple's food values are Minecraft's to the decimal. Where it comes from is
 // the divergence: Minecraft rolls an apple on 0.5% of broken leaves, one every two
-// hundred, which is effectively invisible, so this game rolls at 2.5% and makes
+// hundred, which is effectively invisible, so this game rolls at 5% and makes
 // clearing a forest worth the pause.
 defineItem({ id: 'apple', name: 'Apple', kind: 'food', stack: 64, hunger: 4, saturation: 2.4 });
 // The three meals are this game's own, and they climb with the beacons: stew

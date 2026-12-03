@@ -643,7 +643,7 @@ block's correct tool in italics:
 | Sand | 0.5 | 0.5 | *shovel* | — | Sand |
 | Snow Block | 0.2 | 0.2 | *shovel* | — | Snow |
 | Farmland | 0.6 | 0.6 | *shovel* | — | Dirt |
-| Oak Leaves | 0.2 | 0.2 | *hoe* | — | Apple at 2.5%; never a leaf block |
+| Oak Leaves | 0.2 | 0.2 | *hoe* | — | Apple at 5%; never a leaf block |
 | Torch | 0 | 0 | — | — | Torch |
 | Oak Log | 2.0 | 2 | *axe* | — | Oak Log |
 | Oak Planks | 2.0 | 3 | *axe* | — | Oak Planks |
@@ -908,8 +908,8 @@ cooking while open.
 - Wetness is a question asked of the world each tick, never a stored value: a field
   wets and dries in the same frame the water moves, and an unloaded furrow just reads
   dry and waits
-- Apples hang in every canopy: a broken leaf rolls one at 2.5%, five times Minecraft's
-  rate, because a food nobody ever finds is indistinguishable from one that does not
+- Apples hang in every canopy: a broken leaf rolls one at 5%, ten times Minecraft's
+  rate (doubled from 2.5%), because a food nobody ever finds is indistinguishable from one that does not
   exist. A leaf gives up nothing else — no leaf block, ever. The roll is a drop entry
   on the leaf block itself, so every path that destroys a block owes it — a creeper
   crater included. Apples cannot be farmed (there are no saplings); they are eaten as
