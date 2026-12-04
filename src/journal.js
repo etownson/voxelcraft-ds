@@ -24,7 +24,10 @@
 
 import { ITEMS } from './blocks.js';
 import { FURNACE_FUELS, SMELTING_RECIPES } from './containers.js';
-import { RECIPES, receivedRecipes, recipesTransmitted } from './crafting.js';
+import {
+  RECIPES, patternSize, receivedRecipes, recipeIngredients, recipeNeedsTable,
+  recipesTransmitted
+} from './crafting.js';
 import { ITEM_ICONS } from './icons.js';
 import { buildTransmissionColumn } from './transmissions.js';
 
@@ -71,38 +74,6 @@ function iconEl(id, className = 'icon') {
   const art = ITEM_ICONS.get(id);
   if (art) icon.style.backgroundImage = 'url("' + art.url + '")';
   return icon;
-}
-
-/** A pattern's box: the widest row, and how many rows. */
-function patternSize(recipe) {
-  if (recipe.shapeless) return { w: recipe.shapeless.length, h: 1 };
-  return {
-    w: Math.max(...recipe.pattern.map((row) => row.length)),
-    h: recipe.pattern.length
-  };
-}
-
-/** Anything three cells across or three tall wants the table's 3x3 grid. */
-function needsTable(recipe) {
-  if (recipe.shapeless) return recipe.shapeless.length > 4;
-  const { w, h } = patternSize(recipe);
-  return w >= 3 || h >= 3;
-}
-
-function recipeIngredients(recipe) {
-  const counts = new Map();
-  if (recipe.shapeless) {
-    for (const id of recipe.shapeless) counts.set(id, (counts.get(id) || 0) + 1);
-    return counts;
-  }
-  for (const row of recipe.pattern) {
-    for (const symbol of row) {
-      if (symbol === '.') continue;
-      const id = recipe.key[symbol];
-      counts.set(id, (counts.get(id) || 0) + 1);
-    }
-  }
-  return counts;
 }
 
 /**
@@ -179,7 +150,7 @@ function slotEl(id = null, count = 0, extraClass = '') {
 
 /** A recipe laid on its grid, centred where the matcher accepts it. */
 function craftGrid(recipe) {
-  const size = needsTable(recipe) ? 3 : 2;
+  const size = recipeNeedsTable(recipe) ? 3 : 2;
   const grid = document.createElement('div');
   grid.className = 'book-grid size-' + size;
   const cells = new Array(size * size).fill(null);
@@ -271,7 +242,7 @@ function paintDetail(detail, entry, onVariant) {
 
   detail.append(lineEl('book-where', recipe.shapeless
     ? 'Any arrangement · pocket grid or table'
-    : needsTable(recipe) ? 'Crafting table only' : 'Pocket grid or table'));
+    : recipeNeedsTable(recipe) ? 'Crafting table only' : 'Pocket grid or table'));
   detail.append(lineEl('book-label', 'Needs'), needsList(recipeIngredients(recipe)));
 
   if (entry.variants.length > 1) {

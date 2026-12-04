@@ -761,7 +761,20 @@ Recipes:
 
 Anything three cells across — bed, bucket, chest, stairs, ladder, bread, door, furnace,
 tools, armour — needs the crafting table; the pocket 2×2 folds only planks, sticks,
-tables, torches and meat stew. Coal, charcoal, raw iron, iron ingots, diamond, leather, wool,
+tables, torches and meat stew.
+
+Under the grid, both screens show a **recipe strip**: a slot for every received recipe
+that fits that grid (the pocket screen leaves out the table's three-wide recipes, so the
+table rule stands), one per thing made, with variants such as coal or charcoal torches
+folded together. A slot the pack can pay for is lit and shows how many times over; the
+rest are dimmed and their tooltip says what is missing. A click crafts one straight from
+the pack, shift-click (or Y on the pad, A for one) crafts as many as the pack allows and
+stops when it fills. It reads only the pack, never stacks left in the grid, and takes
+ingredients from the last slots first so the hotbar keeps its stacks. A single craft
+whose result does not fit drops it at the walker's feet. The strip is a shortcut for a
+shape already learned, not a debug aid, so it does not mark a run assisted.
+
+Coal, charcoal, raw iron, iron ingots, diamond, leather, wool,
 feathers, seeds and apples are material or food items and cannot be placed in the
 world.
 

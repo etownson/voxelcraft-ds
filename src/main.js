@@ -63,6 +63,7 @@ import {
   BLOCK_ENTITY_NONE, FURNACE_FUEL, FURNACE_FUELS, FURNACE_INPUT, FURNACE_OUTPUT,
   SMELTING_RECIPES, setBlockEntityView, spillBlockEntityContents, updateBlockEntities
 } from './containers.js';
+import { craftFromPack, setAutocraftView, stripEntries } from './autocraft.js';
 import {
   CRAFT2_SIZE, CRAFT3_SIZE, RECIPES, consumeCraftIngredients, craft2, craft3, matchRecipe,
   recipeReceived
@@ -853,6 +854,9 @@ setInputView({
   menuPad: padMenuTick,
   dismissTransmission
 });
+
+/* Why the recipe strip refused a craft. */
+setAutocraftView({ toast: showToast });
 
 /* The cursor's picture, its refusals, and the grid its screen is using. */
 setCursorView({
@@ -2010,6 +2014,15 @@ window.__voxelcraft = {
     renderHotbar();
     if (activeScreen) renderScreen();
     return { id: produced.id, count: produced.count, recipe: recipe.id };
+  },
+  /** Crafts a received recipe straight from the pack, as the strip does. */
+  autocraft(resultId, times = 1, kind = '3x3') {
+    const size = kind === '3x3' ? CRAFT3_SIZE : CRAFT2_SIZE;
+    const entry = stripEntries(size).find((e) => e.result.id === resultId);
+    const made = entry ? craftFromPack(entry, times) : 0;
+    renderHotbar();
+    if (activeScreen) renderScreen();
+    return made;
   },
   recipes() {
     return RECIPES.map((recipe) => ({

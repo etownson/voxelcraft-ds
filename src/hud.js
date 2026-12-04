@@ -37,6 +37,7 @@ import { AIR_BUBBLES, AIR_MAX, CHUNK_SIZE, HUNGER_MAX, clamp } from './config.js
 import {
   FURNACE_FUEL, FURNACE_FUELS, FURNACE_INPUT, FURNACE_OUTPUT, SMELTING_RECIPES, furnaceHasWork
 } from './containers.js';
+import { craftFromPack, missingFor, stripEntries } from './autocraft.js';
 import {
   CRAFT2_SIZE, CRAFT3_SIZE, craft2, craft3, matchRecipe
 } from './crafting.js';
@@ -668,8 +669,59 @@ function buildCraftingColumn() {
     outputName.textContent = 'Add ingredients';
   }
 
-  right.append(craftLabel, craftRow, outputName);
+  right.append(craftLabel, craftRow, outputName, buildRecipeStrip(size));
   return right;
+}
+
+/* The entries the recipe strip is showing, in slot order, so a click or a pad
+   press on slot i crafts the same thing the player was looking at. */
+let stripShown = [];
+
+/**
+ * The recipe strip under the grid: every received recipe that fits this grid,
+ * lit when the pack can pay for it with how many times over, dimmed with what
+ * is missing when it cannot. A click crafts one straight from the pack.
+ */
+function buildRecipeStrip(size) {
+  stripShown = stripEntries(size);
+  const wrap = document.createElement('div');
+  wrap.className = 'recipe-strip-wrap';
+
+  const label = document.createElement('div');
+  label.className = 'inv-section-label';
+  label.textContent = 'Recipes \u00b7 click to craft';
+
+  const strip = document.createElement('div');
+  strip.className = 'inv-grid recipe-strip';
+  stripShown.forEach((entry, i) => {
+    const can = entry.affordable > 0;
+    const el = createScreenSlot('strip', i, entry.result, {
+      extraClass: 'strip-slot' + (can ? ' affordable' : ' unaffordable')
+    });
+    const name = ITEMS.get(entry.result.id)?.name || entry.result.id;
+    el.title = can
+      ? 'Craft ' + name + ' \u00b7 enough for ' + entry.affordable + ' (shift for all)'
+      : name + ' \u00b7 missing ' + missingFor(entry);
+    if (can) {
+      const times = document.createElement('span');
+      times.className = 'strip-times';
+      times.textContent = '\u00d7' + entry.affordable;
+      el.append(times);
+    }
+    strip.append(el);
+  });
+
+  wrap.append(label, strip);
+  return wrap;
+}
+
+/** Crafts strip entry `index` once, or as many times as the pack allows. */
+function craftFromStrip(index, all) {
+  const entry = stripShown[index];
+  if (!entry) return;
+  craftFromPack(entry, all ? Infinity : 1);
+  renderScreen();
+  renderHotbar();
 }
 
 /** Input, flame, fuel, progress and output for the furnace screen. */
@@ -992,8 +1044,9 @@ function padSections() {
       count: (isTable ? CRAFT3_SIZE : CRAFT2_SIZE) ** 2,
       cols: isTable ? CRAFT3_SIZE : CRAFT2_SIZE, column: 2
     },
-    { container: 'result', start: 0, count: 1, cols: 1, column: 3 }
-  ]);
+    { container: 'result', start: 0, count: 1, cols: 1, column: 3 },
+    { container: 'strip', start: 0, count: stripShown.length, cols: 6, column: 2 }
+  ].filter((section) => section.count > 0));
 }
 
 /** Other section indices sharing the current section's layout column. */
@@ -1144,7 +1197,12 @@ function padActivateSlot(mode) {
     return;
   }
 
-  if (section.container === 'enchant') {
+  if (section.container === 'strip') {
+    // The strip is a list of things to make, not a place to put things: A
+    // makes one, Y makes as many as the pack allows.
+    if (mode === 'primary') craftFromStrip(index, false);
+    else if (mode === 'quick') craftFromStrip(index, true);
+  } else if (section.container === 'enchant') {
     if (mode === 'primary' || mode === 'quick') pressEnchantButton();
   } else if (section.container === 'result') {
     // The result pad answers with the crafting chime, not a pick click: it is
@@ -1620,6 +1678,12 @@ screenBody.addEventListener('mousedown', (event) => {
   }
   if (container === 'enchant') {
     if (event.button === 0) pressEnchantButton();
+    return;
+  }
+  // A recipe on the strip is folded straight from the pack; the cursor and
+  // the grid are left exactly as they were.
+  if (container === 'strip') {
+    if (event.button === 0) craftFromStrip(index, event.shiftKey);
     return;
   }
 

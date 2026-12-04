@@ -860,6 +860,22 @@ kbd {
 /* Debug give shelf: every item the game knows, laid out like a creative
    menu. A cool border keeps it reading apart from the chest's warm one. */
 .inv-slot.give-slot { border-color: rgba(140, 200, 222, 0.3); }
+/* Recipe strip under the crafting grid: one slot per received recipe that fits,
+   lit when the pack can pay for it, dimmed when it cannot. */
+.recipe-strip-wrap { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.inv-grid.recipe-strip {
+  grid-template-columns: repeat(6, var(--inv-slot));
+  max-height: calc(var(--inv-slot) * 4 + 12px); overflow-y: auto; padding-right: 2px;
+}
+.inv-slot.strip-slot.affordable { border-color: rgba(244, 208, 111, 0.55); }
+.inv-slot.strip-slot.unaffordable .icon { opacity: 0.3; filter: grayscale(1); }
+.inv-slot.strip-slot.unaffordable .count { opacity: 0.4; }
+.strip-times {
+  position: absolute; left: 3px; top: 1px;
+  font-size: 9px; font-weight: 700; color: var(--accent);
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 0 -1px 0 #000;
+  pointer-events: none;
+}
 .furnace-flame {
   position: relative; width: 16px; height: 18px;
   background: rgba(0, 0, 0, 0.42);

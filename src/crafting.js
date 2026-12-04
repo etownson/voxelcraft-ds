@@ -288,6 +288,55 @@ export function receivedRecipes() {
   return RECIPES.filter(recipeReceived);
 }
 
+/* ---------- Reading a recipe whole ---------- */
+
+/** A pattern's box: the widest row, and how many rows. */
+export function patternSize(recipe) {
+  if (recipe.shapeless) return { w: recipe.shapeless.length, h: 1 };
+  return {
+    w: Math.max(...recipe.pattern.map((row) => row.length)),
+    h: recipe.pattern.length
+  };
+}
+
+/** Anything three cells across or three tall wants the table's 3x3 grid. */
+export function recipeNeedsTable(recipe) {
+  if (recipe.shapeless) return recipe.shapeless.length > 4;
+  const { w, h } = patternSize(recipe);
+  return w >= 3 || h >= 3;
+}
+
+/** What one fold of a recipe uses up: item id to how many, one per cell. */
+export function recipeIngredients(recipe) {
+  const counts = new Map();
+  if (recipe.shapeless) {
+    for (const id of recipe.shapeless) counts.set(id, (counts.get(id) || 0) + 1);
+    return counts;
+  }
+  for (const row of recipe.pattern) {
+    for (const symbol of row) {
+      if (symbol === '.') continue;
+      const id = recipe.key[symbol];
+      counts.set(id, (counts.get(id) || 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
+ * How many times over a recipe could be folded from what `countOf(id)` says is
+ * to hand. The caller says where the items are, so this layer never needs to
+ * know a pack exists.
+ */
+export function timesAffordable(recipe, countOf) {
+  let times = Infinity;
+  for (const [id, need] of recipeIngredients(recipe)) {
+    times = Math.min(times, Math.floor(countOf(id) / need));
+    if (times <= 0) return 0;
+  }
+  return Number.isFinite(times) ? times : 0;
+}
+
 /** Trim a pattern to its non-empty bounding box. */
 function trimPattern(pattern) {
   const width = Math.max(...pattern.map((row) => row.length));
