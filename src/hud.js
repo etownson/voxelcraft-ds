@@ -676,6 +676,9 @@ function buildCraftingColumn() {
 /* The entries the recipe strip is showing, in slot order, so a click or a pad
    press on slot i crafts the same thing the player was looking at. */
 let stripShown = [];
+/* How far the strip was scrolled, so a craft that redraws the screen leaves the
+   list where the player had it instead of jumping back to the top. */
+let stripScroll = 0;
 
 /**
  * The recipe strip under the grid: every received recipe that fits this grid,
@@ -710,6 +713,8 @@ function buildRecipeStrip(size) {
     }
     strip.append(el);
   });
+
+  strip.addEventListener('scroll', () => { stripScroll = strip.scrollTop; });
 
   wrap.append(label, strip);
   return wrap;
@@ -967,6 +972,8 @@ export function renderScreen() {
     isFurnace ? buildFurnaceColumn() : isEnchanter ? buildEnchanterColumn() : buildCraftingColumn()
   );
   screenBody.append(layout);
+  const strip = layout.querySelector('.recipe-strip');
+  if (strip) strip.scrollTop = stripScroll;
   renderArmorBar();
 
   if (gamepadState.active) applyPadCursorFocus(false);
@@ -1170,6 +1177,9 @@ function applyPadCursorFocus(reposition) {
   const slot = findPadFocusSlot(section);
   if (!slot) return;
   slot.classList.add('pad-focus');
+  // The recipe strip scrolls inside its own box, so a pad walking down it has
+  // to bring the highlight into view the way a mouse wheel would.
+  slot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
   if (reposition) {
     const rect = slot.getBoundingClientRect();
