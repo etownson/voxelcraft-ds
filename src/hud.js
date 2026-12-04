@@ -1321,6 +1321,7 @@ export function openScreen(kind, at = null) {
   releaseMiningButton();
   releasePadMining();
   resetPadCursor();
+  stripScroll = 0;
   hideMiningFeedback();
   clearTarget();
   overlayEl.classList.add('hidden');
@@ -1332,6 +1333,16 @@ export function openScreen(kind, at = null) {
     playUiOpenSound();
   }
   renderScreen();
+  // At a crafting table the pad starts on the recipe strip's first slot: the
+  // table is opened to make something, and the strip is the quickest way.
+  if (kind === 'crafting') {
+    const strip = padSections().findIndex((section) => section.container === 'strip');
+    if (strip >= 0) {
+      padCursor.section = strip;
+      padCursor.index = 0;
+      if (gamepadState.active) applyPadCursorFocus(true);
+    }
+  }
   updateCursorVisual();
   renderHotbar();
 }
