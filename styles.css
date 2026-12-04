@@ -814,10 +814,19 @@ kbd {
   width: var(--inv-slot); height: var(--inv-slot);
   cursor: pointer;
 }
-.inv-slot:hover { border-color: rgba(255,255,255,0.72); }
-.inv-slot.pad-focus {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35), 0 0 10px rgba(244,208,111,0.45);
+#screen-panel .inv-slot:hover { border-color: rgba(255,255,255,0.85); }
+/* The cursor slot. The id keeps it above the per-container borders below
+   (chest, furnace, armour, result, strip), which are gold-ish themselves and
+   used to paint over it; the white border inside a gold ring and the lifted
+   fill read apart from every one of them, and from the selected hotbar slot. */
+#screen-panel .inv-slot.pad-focus {
+  z-index: 1;
+  border-color: #fff;
+  background: rgba(244, 208, 111, 0.26);
+  box-shadow:
+    inset 0 0 0 1px rgba(0,0,0,0.55),
+    0 0 0 2px var(--accent),
+    0 0 14px 3px rgba(244,208,111,0.55);
 }
 .inv-slot.result-slot { border-color: rgba(244, 208, 111, 0.45); }
 .inv-slot.result-slot.has-result {
