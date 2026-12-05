@@ -1768,6 +1768,8 @@ window.addEventListener('keydown', (event) => {
   const isTourKey = debugEnabled && (event.code === 'KeyB' ||
     (event.key && event.key.toLowerCase() === 'b'));
   const isEscape = event.code === 'Escape' || event.key === 'Escape';
+  const isEnter = event.code === 'Enter' || event.code === 'NumpadEnter' ||
+    event.key === 'Enter';
 
   if (isInventoryKey) {
     event.preventDefault();
@@ -1795,9 +1797,10 @@ window.addEventListener('keydown', (event) => {
   } else if (isEscape && activeScreen) {
     event.preventDefault();
     closeScreen();
-  } else if (isEscape && transmissionIsUp()) {
-    // The transmitter is still talking over the world, so this Esc is spent on
-    // the panel; the pause menu, if there is one to open, waits for the next.
+  } else if (isEnter && !activeScreen && transmissionIsUp()) {
+    // Enter closes the panel, not Esc: with the mouse locked the browser spends
+    // Esc on letting go of it, so the page never sees that press and the menu
+    // opens instead. Esc stays the menu's key everywhere, locked or not.
     event.preventDefault();
     dismissTransmission();
   } else if (isEscape && fallbackControls && !player.dead &&
@@ -1923,7 +1926,7 @@ export function showTransmission(linesOrPromise) {
   said.append(waiting);
   const hint = document.createElement('div');
   hint.className = 'transmission-hint';
-  hint.textContent = 'Esc or B closes';
+  hint.textContent = 'Enter or B closes';
   transmissionEl.append(from, said, hint);
   transmissionEl.classList.add('active');
   playTransmissionHandshakeSound();
@@ -2049,7 +2052,7 @@ export function transmissionIsUp() {
 }
 
 /**
- * Esc, or B on the pad: the walker has read it, and the panel leaves. The words
+ * Enter, or B on the pad: the walker has read it, and the panel leaves. The words
  * stay where they are so the panel fades out instead of blanking itself, and the
  * token is what stops the lines that had not landed yet. Answers whether there
  * was anything to close, so whoever asked knows whether the press was spent.

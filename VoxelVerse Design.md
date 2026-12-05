@@ -384,6 +384,8 @@ easy to miss the first time it comes through:
 - Reading the journal is quiet. It carries the words only, with no sound and no line by
   line timing, and it never replays the transmission. The panel that talks over the
   hotbar still fires once, at the moment the beacon is lit
+- That panel closes with Enter, or B on the pad. Esc is left to the menu: with the mouse
+  locked the browser spends Esc on releasing it, so the page never sees the press
 - Nothing arrives early. An entry joins the journal only when its transmission is
   received, so the journal cannot spoil a beacon that has not been lit
 - The journal asks for no saving of its own. The text is the same in every world, so
