@@ -54,6 +54,8 @@ export const canvas = renderer.domElement;
 const inputView = {
   screenOpen: () => false,
   hint: () => {},
+  /** Show or hide the line that waits for the click after Esc closed the menu. */
+  resumeHint: () => {},
   paintSprint: () => {},
   paintSensitivity: () => {},
   paintPadStatus: () => {},
@@ -117,7 +119,31 @@ function controlsOwned() {
  * talking to the menu, not to the world.
  */
 export function menuOpen() {
-  return !overlayEl.classList.contains('hidden');
+  return !overlayEl.classList.contains('hidden') || resumeWaiting;
+}
+
+/* Esc closes the menu, but Esc is the one key a browser never counts as a
+   gesture, so it cannot take the mouse back. The menu goes down and the world
+   stays held, as it was behind the menu, until a click on it takes the mouse
+   (or Esc brings the menu back). Until then it is still the menu as far as
+   every key, button and the world's clock are concerned. */
+let resumeWaiting = false;
+
+function setResumeWaiting(on) {
+  if (on === resumeWaiting) return;
+  resumeWaiting = on;
+  inputView.resumeHint(on);
+}
+
+/** Esc on the menu: back to the world, or to the click that takes the mouse. */
+export function closeMenuFromKey() {
+  if (player.dead) return;
+  if (fallbackControls || document.pointerLockElement === canvas) {
+    startFromOverlay();
+    return;
+  }
+  overlayEl.classList.add('hidden');
+  setResumeWaiting(true);
 }
 
 export function setSprintLatch(on) {
@@ -716,6 +742,7 @@ export function enableFallbackControls() {
   fallbackRightDrag = false;
   overlayEl.classList.add('hidden');
   inputView.hint(true);
+  setResumeWaiting(false);
   document.body.classList.add('fallback-controls');
   if (!wasFallback) say('Mouse lock unavailable \u2014 right-drag to look');
 }
@@ -868,6 +895,7 @@ document.addEventListener('mouseup', (event) => {
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
   if (locked) {
+    setResumeWaiting(false);
     fallbackControls = false;
     fallbackLooking = false;
     fallbackRightDrag = false;
@@ -921,6 +949,17 @@ window.addEventListener('keydown', (event) => {
   // While the menu has the page its keys stay out of the game entirely: no
   // walking key is remembered, no sprint latches, no jump waits for the
   // first playable frame. The menu's own handler answers from here on.
+  if (resumeWaiting && event.code === 'Escape') {
+    // The page under the hint is still the menu's: Esc puts the card back.
+    // Nothing behind this may take the same press for "close it again".
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) {
+      setResumeWaiting(false);
+      overlayEl.classList.remove('hidden');
+    }
+    return;
+  }
   if (menuOpen()) return;
   pressedKeys.add(event.code);
   if (SPRINT_KEYS.includes(event.code) && !event.repeat && controlsOwned()) {
@@ -1331,6 +1370,16 @@ export function updateGamepad(dt) {
   if (!inputView.screenOpen() && !overlayEl.classList.contains('hidden')) {
     releasePadMining();
     inputView.menuPad(dt);
+    return;
+  }
+
+  // A pad needs no mouse lock, so after Esc it takes the world back itself.
+  if (resumeWaiting) {
+    const pressed = gamepadState.pressed;
+    if (pressed[PAD_BUTTON.start] || pressed[PAD_BUTTON.a] || pressed[PAD_BUTTON.b]) {
+      setResumeWaiting(false);
+      startFromOverlay(true);
+    }
     return;
   }
 

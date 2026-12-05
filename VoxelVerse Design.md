@@ -1686,9 +1686,15 @@ Minecraft-style per-voxel lighting baked into chunk meshes as vertex colors:
   move one highlight; Enter, Space, A and a click press. Direction comes from where
   things are drawn, so grids, slider columns and the rail need no wiring. Right or A
   steps from the rail into the page, and left off the page's edge, Esc or Backspace
-  steps back. Once the world has been entered, B on the pad leaves the menu for the
-  world, as Start does: the button that closes every other panel closes this one.
-  Before the first start, and while Reset world or the Worlds page is asking, B steps back instead. Q/E or LB/RB turn the journal's pages inside the journal and
+  steps back. Once the world has been entered, B on the pad and Esc on the keyboard
+  leave the menu for the world from anywhere in it, as Start does: the key that
+  closes every other panel closes this one, and Backspace is left to step back.
+  Before the first start, and while Reset world or the Worlds page is asking, B and
+  Esc step back instead. Esc is the one key a browser never counts as a gesture, so
+  it cannot take the mouse back: the card goes down and the world stays held, as it
+  was behind the menu, under a "Click to play" line until a click takes the mouse
+  (a pad press takes the world back on its own; Esc again brings the card back). The
+  Esc that let go of the mouse and opened the menu never also closes it Q/E or LB/RB turn the journal's pages inside the journal and
   walk the rail's pages elsewhere. Left and right step a highlighted slider; up and
   down leave it. In a text field every key types except up, down and Esc, which
   leave it, and Enter, which saves. The right stick scrolls the page. Hovering a control highlights it,

@@ -42,8 +42,8 @@ import {
 } from './difficulty.js';
 import { essenceCount } from './essence.js';
 import { buildJournalBody, journalTitle } from './journal.js';
-import { PAD_BUTTON, gamepadState, overlayEl, startFromOverlay } from './input.js';
-import { createNav, navDevice, onNavDevice } from './menu-nav.js';
+import { PAD_BUTTON, closeMenuFromKey, gamepadState, overlayEl, startFromOverlay } from './input.js';
+import { createNav, isTextField, navDevice, onNavDevice } from './menu-nav.js';
 import {
   autoJump, cameraAssist, coopName, coordsShown, fpsShown, lockOnAssist, setAutoJump, setCameraAssist,
   setCoopName, setCoordsShown, setFpsShown, setLockOnAssist,
@@ -958,8 +958,9 @@ const nav = createNav(card, {
       focusRail();
       return true;
     }
-    // On the rail there is nowhere further back to go. The browser will not
-    // hand the mouse back on the same Esc that freed it, so this is not Start.
+    // On the rail there is nowhere further back to go. Esc has already been
+    // answered by the time it would get here: once the world has been entered
+    // it closes the menu, before that there is nothing to close it into.
     return true;
   },
   onTab: turnTab,
@@ -993,6 +994,22 @@ card.addEventListener('click', (event) => {
 
 window.addEventListener('keydown', (event) => {
   if (overlayEl.classList.contains('hidden')) return;
+  if (event.code === 'Escape' && !isTextField(event.target) &&
+      !isTextField(document.activeElement)) {
+    // An Esc that was pressed before the menu came up is the one that opened
+    // it (the browser lets go of the mouse on it): it must not close it too.
+    if (event.timeStamp < openedAt) {
+      event.preventDefault();
+      return;
+    }
+    // Once the world has been entered Esc leaves the menu from anywhere in it,
+    // as B does on the pad; Backspace is left to step back a page.
+    if (backResumes()) {
+      event.preventDefault();
+      if (!event.repeat) closeMenuFromKey();
+      return;
+    }
+  }
   nav.handleKey(event);
 });
 
@@ -1019,17 +1036,18 @@ function paintHints() {
   if (pad) {
     items.push(hint(['D-pad'], 'Move'));
     items.push(hint(['A'], inPage ? 'Select' : 'Open'));
-    if (inPage && !padBResumes()) items.push(hint(['B'], 'Back'));
+    if (inPage && !backResumes()) items.push(hint(['B'], 'Back'));
     items.push(hint(['LB', 'RB'], journal && inPage ? 'Journal page' : 'Page'));
     if (journal && inPage) items.push(hint(['X'], 'Next way'));
     if (inPage) items.push(hint(['R stick'], 'Scroll'));
-    items.push(padBResumes() ? hint(['B', 'Start'], 'Resume') : hint(['Start'], played ? 'Resume' : 'Start'));
+    items.push(backResumes() ? hint(['B', 'Start'], 'Resume') : hint(['Start'], played ? 'Resume' : 'Start'));
   } else {
     items.push(hint(['↑', '↓', '←', '→'], 'Move'));
     items.push(hint(['Enter'], inPage ? 'Select' : 'Open'));
-    if (inPage) items.push(hint(['Esc'], 'Back'));
+    if (inPage) items.push(hint(backResumes() ? ['Backspace'] : ['Esc'], 'Back'));
     items.push(hint(['Q', 'E'], journal && inPage ? 'Journal page' : 'Page'));
     if (journal && inPage) items.push(hint(['R'], 'Next way'));
+    if (backResumes()) items.push(hint(['Esc'], 'Resume'));
   }
   hintsEl.replaceChildren(...items);
   card.dataset.device = pad ? 'pad' : 'keyboard';
@@ -1040,7 +1058,11 @@ onNavDevice(paintHints);
 
 /* ---------- Coming up and going down ---------- */
 
+/** When the menu last came up, in event time: an Esc from before it is not for it. */
+let openedAt = 0;
+
 function menuOpened() {
+  openedAt = performance.now();
   startButton.textContent = played ? 'Resume' : 'Start';
   journalBook = null;
   confirmRow.classList.add('hidden');
@@ -1070,8 +1092,8 @@ new MutationObserver(() => {
 
 if (wasOpen) menuOpened();
 
-/** Whether the pad's B leaves the menu for the world rather than stepping back. */
-function padBResumes() {
+/** Whether the pad's B and the keyboard's Esc leave the menu for the world rather than stepping back. */
+function backResumes() {
   // Not before the world has been entered: B is not a way to start a game.
   // And not while New world is asking: there B is "keep it".
   return played && confirmRow.classList.contains('hidden') &&
@@ -1084,7 +1106,7 @@ export function padMenuTick(dt) {
   // highlight is, and once the world has been entered B means it too: the
   // button that closes every other panel closes this one.
   if (gamepadState.pressed[PAD_BUTTON.start] ||
-      (gamepadState.pressed[PAD_BUTTON.b] && padBResumes())) {
+      (gamepadState.pressed[PAD_BUTTON.b] && backResumes())) {
     startFromOverlay(true);
     return;
   }

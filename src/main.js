@@ -834,6 +834,7 @@ setRespawnArrival({
    sprint line, the pad's name and its sensitivity, the pad's way through a menu,
    the pack, the hotbar, a screen's own frame step, and the transmission's way off
    the page. */
+const resumeHintEl = document.getElementById('resume-hint');
 setInputView({
   screenOpen: () => !!activeScreen || introActive(),
   held: () => coopPause().paused,
@@ -843,6 +844,7 @@ setInputView({
     if (!toggleCoopPause()) showToast('Only the host can pause the game');
   },
   hint: (show) => controlHintEl.classList.toggle('hidden', !show),
+  resumeHint: (show) => resumeHintEl.classList.toggle('hidden', !show),
   paintSprint: (on) => {
     if (!sprintStateEl) return;
     sprintStateEl.classList.toggle('hidden', !on);

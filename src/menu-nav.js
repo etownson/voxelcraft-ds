@@ -57,7 +57,7 @@ function reachable(el) {
 }
 
 /** A field the walker types into: its letters are words, not directions. */
-function isTextField(el) {
+export function isTextField(el) {
   return !!el && ((el.tagName === 'INPUT' && /^(text|search)$/.test(el.type)) ||
     el.tagName === 'TEXTAREA');
 }
