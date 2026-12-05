@@ -824,8 +824,8 @@ setRespawnArrival({
     updateDebug();
   },
   resume() {
-    if (!fallbackControls) requestLock();
-    else controlHintEl.classList.remove('hidden');
+    if (fallbackControls) controlHintEl.classList.remove('hidden');
+    requestLock();
   }
 });
 

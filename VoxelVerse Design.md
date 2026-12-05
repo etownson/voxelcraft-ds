@@ -536,7 +536,9 @@ in `src/icons.js`.
 
 A first-person controller:
 
-- Pointer lock on click; mouse look; WASD relative to the camera
+- Pointer lock on click; mouse look; WASD relative to the camera. When the browser
+  refuses the lock (Chromium does for about a second after Esc), the game falls back to
+  right-drag look and asks again on the next click or Start, so a refusal never lasts
 - Space to jump; gravity; ground detection; collision against solid blocks, correct
   across chunk boundaries
 - Sprint is a latch, not a held key: Shift, either Ctrl, or the gamepad's B / L3 starts

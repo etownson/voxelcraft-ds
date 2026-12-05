@@ -1373,6 +1373,7 @@ export function closeScreen() {
   if (fallbackControls) {
     overlayEl.classList.add('hidden');
     controlHintEl.classList.remove('hidden');
+    requestLock();
   } else if (!screenHadPointerLock && gamepadState.active) {
     // Pad play never needs pointer lock, so just resume.
     overlayEl.classList.add('hidden');

@@ -89,7 +89,10 @@ let leftMouseDown = false;
  */
 export function releaseMiningButton() { leftMouseDown = false; }
 
-/** Fallback controls for embedded browsers where pointer lock is blocked. */
+/**
+ * Right-drag look, for browsers that block pointer lock or have just refused
+ * it. Pointer lock is asked for again on the next click (see lockWorthAsking).
+ */
 export let fallbackControls = false;
 let fallbackLooking = false;
 let fallbackDragMoved = false;
@@ -744,13 +747,27 @@ export function enableFallbackControls() {
   inputView.hint(true);
   setResumeWaiting(false);
   document.body.classList.add('fallback-controls');
-  if (!wasFallback) say('Mouse lock unavailable \u2014 right-drag to look');
+  if (!wasFallback) say('Mouse lock unavailable \u2014 right-drag to look, or click to try again');
+}
+
+/**
+ * Whether a lock asked for now could be granted. A refusal is usually only
+ * for the moment: Chromium turns away a request made within a second or so
+ * of the player pressing Esc, or one made while the window lacked focus. So
+ * right-drag look is never final; the next click or Start tries again. Only a
+ * request carrying a user gesture is worth making from there, since one
+ * without (a respawn, a scripted check) is refused whatever the browser.
+ */
+function lockWorthAsking() {
+  if (!fallbackControls) return true;
+  const activation = navigator.userActivation;
+  return !activation || activation.isActive;
 }
 
 export function requestLock() {
   if (player.dead) return;
   if (document.pointerLockElement === canvas) return;
-  if (fallbackControls) return;
+  if (!lockWorthAsking()) return;
 
   let settled = false;
   try {
@@ -794,6 +811,8 @@ export function startFromOverlay(padResume = false) {
   if (padResume || fallbackControls || document.pointerLockElement === canvas) {
     overlayEl.classList.add('hidden');
     if (fallbackControls) inputView.hint(true);
+    // Start is a click, so a lock refused earlier gets another chance here.
+    if (fallbackControls && !padResume) requestLock();
     if (padResume) {
       padResumeFrame = true;
       // The A that chose Start belongs to the menu, and so does the thumb's
