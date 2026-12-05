@@ -299,7 +299,7 @@ html, body {
 }
 #item-toast.show { opacity: 1; }
 
-/* A co-op friend has the menu up and the whole room is holding still. */
+/* The co-op host has paused the room and the whole world is holding still. */
 #coop-hold {
   /* Under the waypoint and the control hint, above the crosshair. */
   position: absolute; left: 50%; top: 30%; transform: translateX(-50%);

@@ -1558,14 +1558,18 @@ Up to four players share one world through a small relay of the game's own:
   a jump sends nothing; the others see the avatar snap, as any pose too far from the
   last does. It is a game verb, not a debug one, so the playtest log does not mark
   the run assisted
-- **The menu pauses the room.** Opening the menu (the start form or the pause panel)
-  stops the world for everyone, so the players can stop and talk tactics: every
-  browser freezes its mobs, arrows, clock, crops, water and furnaces exactly as a
-  single-player pause does, and the others' hands stop too, with a line at the top
-  naming who has the menu open. Each pose carries a `menu` flag, sent at once when it
-  changes, and a player who leaves the room lets go of it. The playtest log does not
-  count the held time. Any other screen (inventory, crafting, a chest or furnace) still
-  stops only that walker's hands: the world keeps running behind it
+- **Only the host pauses the room.** In co-op the menu (the start form or the pause
+  panel) is that player's own, like any other screen (inventory, crafting, a chest or
+  furnace): it stops only their hands and their sound, and the world keeps running
+  behind it, so one player checking the map never stops a fight for the others. The
+  host pauses the whole room with P on the keyboard and lets it go with P again
+  (co-op is played at a computer, so a pad has no pause button); a guest's P only
+  says that the host pauses. While paused, every browser freezes its mobs, arrows,
+  clock, crops, water and furnaces exactly as a single-player pause does, everyone's
+  hands stop, and a line at the top says who paused and how it ends, so the players
+  can stop and talk tactics. The host's poses carry a `pause` flag, sent at once when
+  it changes; a host who leaves the room lets go of it. The playtest log does not count
+  the paused time
 
 ## Rendering and performance
 
@@ -1769,7 +1773,8 @@ while the start form or pause panel is up, the gate fades the world out (about h
 second) and the audio clock is then suspended, so songs and beds hold their place; the
 menu's own clicks still sound, waking the clock briefly behind the closed gate. Closing
 the menu wakes the clock and fades the world back in from where it stopped. A tab that
-comes back into view with the menu up stays paused. Other screens (inventory, crafting,
+comes back into view with the menu up stays paused. In co-op the gate follows the
+host's pause instead, since the menu no longer stops the world there. Other screens (inventory, crafting,
 chests) only duck the beds and music. `audioSpatial` gives distance-squared gain, a
 yaw pan and a duller cutoff with distance; `audioOcclusion` walks the voxel line —
 two solid cells occlude. The voice pool is priority-based (footsteps 0, blocks/UI 1,

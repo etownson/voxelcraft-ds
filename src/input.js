@@ -66,8 +66,10 @@ const inputView = {
   screenTick: () => {},
   menuPad: () => {},
   dismissTransmission: () => false,
-  /** Somebody else is holding the world still (a co-op friend's menu). */
-  held: () => false
+  /** The co-op host has paused the room: the world and the hands hold still. */
+  held: () => false,
+  /** P: pause the co-op room, or let it go (the host's alone). */
+  pauseRoom: () => {}
 };
 
 export function setInputView(verbs) {
@@ -933,7 +935,17 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     inputView.toss();
   }
+  if (event.code === 'KeyP' && !event.repeat && !event.metaKey && !event.ctrlKey &&
+      !event.altKey && !isTextField(event.target)) {
+    inputView.pauseRoom();
+  }
 });
+
+/** A field the player is typing into, whose letters are never game keys. */
+function isTextField(el) {
+  return !!el && (el.isContentEditable || el.tagName === 'INPUT' ||
+    el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+}
 window.addEventListener('keyup', (event) => {
   pressedKeys.delete(event.code);
 });

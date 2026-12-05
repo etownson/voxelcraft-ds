@@ -34,9 +34,10 @@
  *   is everyone's, and a night slept through by anyone is over.
  * - Teleporting: a player may jump to where another player stands. Each body
  *   is its own browser's, so a jump is only this walker moving.
- * - The menu: whoever has it open says so with every pose, and while anyone
- *   in the room has it up the whole world holds still in every browser, so
- *   the players can stop and talk tactics.
+ * - Pausing: only the host pauses the room (P on the keyboard). The host's
+ *   poses carry the pause, and while it is on the whole world holds still in
+ *   every browser, so the players can stop and talk tactics. Anyone's menu is
+ *   their own: the world keeps running behind it.
  *
  * Effects on the player's own body and pack arrive through `setCoopView`,
  * so this layer never names the health, drop or screen layers.
@@ -103,8 +104,6 @@ const coopView = {
   daySkipped: () => {},
   /** Whether this walker is swinging, for the arm on their avatar. */
   swinging: () => false,
-  /** Whether this walker has the menu (start form or pause panel) up. */
-  menuOpen: () => false,
   /** One line for the player. */
   toast: () => {},
   /** The host's reactive story lines for beacon `index` arrived. */
@@ -141,9 +140,8 @@ const puppets = new Map();
 /** Container key → the contents last sent or heard, as JSON. */
 const containerSeen = new Map();
 let watchedContainer = null;
-/** Peer id → name, for every other player whose menu is up. */
-const menuHolders = new Map();
-let menuSent = false;
+/** Whether the host has paused the room. Set by the host, heard by guests. */
+let roomPaused = false;
 
 export function isCoopHost() { return net.isHost(); }
 export function isCoopGuest() { return net.isGuest(); }
@@ -194,7 +192,8 @@ function install() {
     } else {
       removeAvatar(peer.id);
       coopView.forgetDrops(peer.id);
-      menuHolders.delete(peer.id);
+      // A host who leaves cannot hold the room still from outside it.
+      if (peer.role === 'host') roomPaused = false;
       containerSeen.clear();
       say(peer.name + ' left');
     }
@@ -224,12 +223,7 @@ function install() {
       const peer = net.peers.get(from);
       addAvatar(from, peer ? peer.name : 'Player');
     }
-    if (d.menu) {
-      const peer = net.peers.get(from);
-      menuHolders.set(from, peer ? peer.name : 'Player');
-    } else {
-      menuHolders.delete(from);
-    }
+    if (net.isGuest() && from === net.hostId()) roomPaused = !!d.pause;
     if (![d.x, d.y, d.z, d.yaw, d.pitch].every(Number.isFinite)) return;
     setAvatarPose(from, d);
   });
@@ -483,7 +477,7 @@ export async function leaveCoop() {
   for (const mob of puppets.values()) removeMobRecord(mob);
   puppets.clear();
   containerSeen.clear();
-  menuHolders.clear();
+  roomPaused = false;
   coopView.forgetDrops(null);
   setStatus('', false);
   paint();
@@ -832,17 +826,31 @@ function sendPose(target = null) {
     pitch: round2(view.pitch),
     dead: player.dead,
     swing: !!coopView.swinging(),
-    menu: menuSent
+    pause: net.isHost() && roomPaused
   }, target);
 }
 
 /**
- * The names of the other players whose menu is holding the world still, or an
- * empty list. Outside a room nobody else can hold it.
+ * The room's pause: whether it is on, and who holds it — this walker (the
+ * host) or the host by name. Outside a room nothing is paused.
  */
-export function coopMenuHolders() {
-  if (!net.inRoom()) return [];
-  return [...menuHolders.values()];
+export function coopPause() {
+  if (!net.inRoom() || !roomPaused) return { paused: false, mine: false, by: '' };
+  if (net.isHost()) return { paused: true, mine: true, by: '' };
+  const host = net.peers.get(net.hostId());
+  return { paused: true, mine: false, by: host ? host.name : 'The host' };
+}
+
+/**
+ * The host's P: pauses the room, or lets it go. The new pose goes out at once
+ * so every browser stops, or starts again, on the same beat. Refuses (false)
+ * outside a room or on a guest.
+ */
+export function toggleCoopPause() {
+  if (!net.inRoom() || !net.isHost()) return false;
+  roomPaused = !roomPaused;
+  poseTimer = 0;
+  return true;
 }
 
 /** One frame of co-op. Does nothing outside a room. */
@@ -850,14 +858,6 @@ export function updateCoop(dt) {
   if (!net.inRoom()) return;
 
   if (outbox.length) net.send('blk', outbox.splice(0));
-
-  // A menu opening or closing goes out at once, not on the next pose tick:
-  // the others stop, or start again, on the same beat as this player.
-  const menuNow = !!coopView.menuOpen();
-  if (menuNow !== menuSent) {
-    menuSent = menuNow;
-    poseTimer = 0;
-  }
 
   poseTimer -= dt;
   if (poseTimer <= 0) {
@@ -898,8 +898,7 @@ export function coopReport() {
       x: round2(a.pos.x), y: round2(a.pos.y), z: round2(a.pos.z)
     })),
     puppets: puppets.size,
-    menu: menuSent,
-    menuHolders: [...menuHolders.values()],
+    paused: roomPaused,
     status: statusLine
   };
 }

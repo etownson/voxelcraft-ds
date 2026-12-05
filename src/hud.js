@@ -1821,25 +1821,23 @@ export function selectHotbarSlot(index, announce = false) {
   }
 }
 
-/* The line a co-op guest or host sees while somebody else's menu holds the
-   room still. Painted every frame, so it only touches the page on a change. */
+/* The line every player in a co-op room sees while the host has it paused.
+   Painted every frame, so it only touches the page on a change. */
 const coopHoldEl = document.getElementById('coop-hold');
 let coopHoldShown = '';
 
-export function paintCoopHold(names) {
+export function paintCoopHold({ paused, mine, by }) {
   if (!coopHoldEl) return;
-  const key = names.join('\u0000');
+  const key = paused ? (mine ? '\u0000mine' : by) : '';
   if (key === coopHoldShown) return;
   coopHoldShown = key;
-  coopHoldEl.classList.toggle('hidden', names.length === 0);
-  if (!names.length) return;
-  const who = names.length === 1 ? names[0]
-    : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  coopHoldEl.classList.toggle('hidden', !paused);
+  if (!paused) return;
   coopHoldEl.replaceChildren(
-    document.createTextNode('Paused \u00b7 ' + who + (names.length === 1 ? ' has' : ' have') + ' the menu open'),
+    document.createTextNode(mine ? 'Paused for everyone' : 'Paused \u00b7 ' + by + ' paused the game'),
     Object.assign(document.createElement('span'), {
       className: 'coop-hold-sub',
-      textContent: 'The world carries on when everyone is back'
+      textContent: mine ? 'Press P to carry on' : 'The world carries on when the host presses P'
     })
   );
 }

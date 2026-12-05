@@ -29,9 +29,9 @@ import {
 } from './archery.js';
 import {
   announceArrow, announceArrowBurst, announceBeacon, announceDropCount, announceDropGone, announceExplosion,
-  announceDifficulty, announceMobKilled, announceSleep, announceStoryBeat, announceTntLit, announceToss, claimDrop, coopMenuHolders, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
+  announceDifficulty, announceMobKilled, announceSleep, announceStoryBeat, announceTntLit, announceToss, claimDrop, coopPause, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
   isCoopGuest, isCoopHost, isRemoteWalker, joinHostWorld, leaveCoop, sendEssence, sendLoot, setCoopView,
-  shareEssence, startHosting,
+  shareEssence, startHosting, toggleCoopPause,
   updateCoop
 } from './coop.js';
 import { atlasCanvas } from './atlas.js';
@@ -728,7 +728,6 @@ setCoopView({
     showToast('Someone slept through the night');
   },
   swinging: () => isMiningHeld() && !player.dead,
-  menuOpen: () => menuOpen(),
   toast: showToast,
   storyBeat: (index, lines) => setBeaconLines(index, lines, true),
   storyFallback: (index) => beaconTransmissionLines(index),
@@ -837,7 +836,12 @@ setRespawnArrival({
    the page. */
 setInputView({
   screenOpen: () => !!activeScreen || introActive(),
-  held: () => coopMenuHolders().length > 0,
+  held: () => coopPause().paused,
+  // P pauses the room for everyone, and only the host's P does.
+  pauseRoom: () => {
+    if (!inCoop()) return;
+    if (!toggleCoopPause()) showToast('Only the host can pause the game');
+  },
   hint: (show) => controlHintEl.classList.toggle('hidden', !show),
   paintSprint: (on) => {
     if (!sprintStateEl) return;
@@ -2908,8 +2912,18 @@ function animate(now) {
 
   updateGamepad(dt);
 
-  // The main menu fades the world's sound out and holds it until it closes.
-  setAudioMenuPause(menuOpen());
+  /* The pause overlay and the inventory/crafting screens freeze the whole
+     world, Minecraft-style. Rendering, chunk streaming, pad menu navigation,
+     ambience and autosave keep running. In co-op neither the menu nor a screen
+     stops the world, only this walker's hands: the room stops only while the
+     host has paused it with P, and then it stops in every browser. */
+  const pause = coopPause();
+  paintCoopHold(pause);
+  const worldFrozen = inCoop() ? pause.paused : (!!activeScreen || menuOpen());
+  const uiOpen = !!activeScreen || menuOpen() || pause.paused;
+
+  // A stopped world's sound fades out and holds until it starts again.
+  setAudioMenuPause(inCoop() ? pause.paused : menuOpen());
 
   /* A world nobody has walked yet opens quiet: the world fades up out of the
      black the menu sat on. The scene starts on the frame the overlay lifts —
@@ -2933,17 +2947,7 @@ function animate(now) {
     }
   }
 
-  // The pause overlay and the inventory/crafting screens freeze the whole
-  // world, Minecraft-style. Rendering, chunk streaming, pad menu navigation,
-  // ambience and autosave keep running. In co-op a screen only stops this
-  // walker's hands, but the menu stops the world for the whole room: anyone
-  // who opens it holds every browser still until they close it, so the
-  // players can stop and talk.
-  const heldBy = coopMenuHolders();
-  paintCoopHold(heldBy);
-  const roomHeld = inCoop() && (menuOpen() || heldBy.length > 0);
-  const uiOpen = !!activeScreen || menuOpen() || heldBy.length > 0;
-  if (!uiOpen || (inCoop() && !roomHeld)) {
+  if (!worldFrozen) {
     updatePlayer(dt, readPlayerInput());
     // Runs after the walker is walked: the scene pins the fall peak behind
     // the physics layer, so the arrival can never read as a drop.
@@ -2999,7 +3003,7 @@ function animate(now) {
   updateAudio(dt, player);
   updateSaveLoop(dt);
   updatePacing(dt, {
-    playing: overlayEl.classList.contains('hidden') && !introActive() && !heldBy.length,
+    playing: overlayEl.classList.contains('hidden') && !introActive() && !pause.paused,
     night: isNight(),
     beacons: beaconsActivatedCount(),
     difficulty: worldDifficulty()
