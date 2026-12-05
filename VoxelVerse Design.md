@@ -1455,16 +1455,31 @@ Edited blocks override generated terrain and persist across reloads:
 
 ## Co-op
 
-Up to four players share one world, peer to peer, with no server of the game's own:
+Up to four players share one world through a small relay of the game's own:
 
-- **Transport.** Browsers connect directly over WebRTC through Trystero (`trystero` in
-  the import map, pinned, from jsDelivr). Trystero finds peers by posting encrypted
-  offers on free public Nostr relays, so there is no account and no bill. It is
-  imported only when a room is opened, so a single-player session never touches the
-  network. A room is a six-character code; the code doubles as the room password,
-  so the relays only see ciphertext. Every peer connects to every other peer.
-  Roughly one network pair in ten cannot connect without a TURN relay, and a dead
-  public relay shows up as a failed WebSocket in the console while a room is open
+- **Transport.** Every player holds one WebSocket to `voxelverse-coop`, a Cloudflare
+  Worker with one Durable Object per room code (`coop-server/`). The relay passes
+  each message to the peers it names and knows nothing else about the game. Peer
+  to peer WebRTC over public Nostr relays came first and was dropped: when those
+  relays rate-limited a household's shared address or went down, nobody could
+  connect, whoever hosted, and nothing on the page could say why. One relay works
+  on any network that loads a web page. It runs on Cloudflare's free plan
+  (100,000 requests a day, incoming WebSocket messages billed at 20 to 1). Four
+  players send about 58 messages a second, so roughly nine hours of four-player
+  play a day cost nothing; the $5 paid plan lifts that if it is ever reached. The
+  relay only takes sockets from the GitHub Pages origin and localhost, a room
+  holds four (a fifth is closed with "That room is full"), and a tab that floods
+  it is dropped. A message longer than 200 KB, in practice only the world a guest
+  asks for, travels in parts. A single-player session never opens the socket.
+  `?relay=ws://localhost:8787` points a test page at `wrangler dev`.
+- **Dropped connections heal.** A lost socket is opened again after 1, 2, 4, 8,
+  then every 15 seconds, with "Lost the connection to the co-op server.
+  Reconnecting…" on the Co-op page; every peer says hello again once it is back.
+  A closing page leaves the room on `pagehide`, so a reload never leaves a ghost
+  host behind, and a page back from the browser's cache rejoins. Builds that
+  speak different message shapes (`NET_PROTOCOL`) refuse each other and say
+  everyone should reload. A link handed to a friend never carries this page's
+  query (`?debug`, `?start=N`, `?relay=`)
 - **The host owns the world.** Hosting opens the world already loaded; its save is
   the world's save. Each world keeps one room code for good, in its entry in the
   worlds list (the first world adopted the old `voxelcraft:coop:hostCode`), and,
@@ -1826,7 +1841,7 @@ The game is `index.html` plus a graph of native ES modules — no build step bet
 repository and the page:
 
     index.html          the document: canvas, overlays, screen furniture, the
-                        import map (three, and trystero for co-op), and one import
+                        import map (three), and one import
     styles.css          HUD, screens, overlays
     src/main.js         the composition root (see below)
     src/config.js       every tuning number and the block ids
@@ -1864,7 +1879,7 @@ repository and the page:
     src/hud.js          every element: bars, hotbar, toasts, screens, pad UI
     src/input.js        keyboard, mouse, pointer lock, the pad, the walk
     src/save.js         the record, the restore, autosave
-    src/net.js          the co-op wire: rooms, peers, typed messages (Trystero)
+    src/net.js          the co-op wire: rooms, peers, typed messages (relay)
     src/coop.js         co-op: what crosses the wire and what it does on landing
     src/remote-players.js  the other players' bodies and name tags
     src/say.js          one way for any layer to tell the player something

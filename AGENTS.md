@@ -192,6 +192,24 @@ Use it rather than `python3 -m http.server`: it sends every file with
 `Cache-Control: no-store`, so a reload after an edit or a rebaseline never runs
 modules the browser kept from before.
 
+## Co-op server
+
+Co-op runs through `coop-server/`, a Cloudflare Worker with one Durable Object
+per room code that passes messages between up to four players (`src/net.js` is
+its client). It is not part of the page and has no `package.json`; Wrangler
+comes through `npx`, so the game stays zero-build.
+
+```bash
+cd coop-server && npx wrangler@latest dev      # local relay on 8787
+cd coop-server && npx wrangler@latest deploy   # publish to workers.dev
+```
+
+Point a test page at the local relay with `?relay=ws://localhost:8787`
+(`coop-relay` in `.claude/launch.json` starts it). Deploy the relay before
+pushing a game change that needs it, and bump `NET_PROTOCOL` when a message
+changes shape. Never edit a deployed `[[migrations]]` entry in
+`wrangler.toml`; add a new tag.
+
 ## Audio assets
 
 `assets/audio/` is the active CC0 bank, built by `tools/build-cc0-bank.py`.

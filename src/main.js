@@ -129,7 +129,7 @@ import {
   trySpawnHostile, trySpawnPassive, updateMobs, zeroSpawnTally
 } from './mob.js';
 import { markMenuWorldEntered, menuState, padMenuTick, paintMenuCoop, paintMenuMission, setMenuActions } from './menu.js';
-import { makeRoomCode, normalizeRoomCode, roomCode } from './net.js';
+import { leaveRoomNow, makeRoomCode, normalizeRoomCode, resumeRoom, roomCode } from './net.js';
 import {
   TNT_BLAST_DAMAGE, TNT_BLAST_POWER, igniteTnt, litTnt, setTntExploder, setTntLitAnnouncer, updateTnt
 } from './tnt.js';
@@ -371,9 +371,12 @@ function pageUrl() {
 }
 
 /* A link carries the world's seed as well as the room, so the page it opens
-   is built from the right ground before it ever meets the host. */
-function coopLinkFor(code, seed = null) {
-  return pageUrl() + '#join=' + code + (seed == null ? '' : '&seed=' + seed);
+   is built from the right ground before it ever meets the host. A link handed
+   to a friend leaves this page's query behind: `?debug`, `?start=N` and
+   `?relay=` are this tab's business, not theirs. */
+function coopLinkFor(code, seed = null, { shared = false } = {}) {
+  const base = shared ? window.location.origin + window.location.pathname : pageUrl();
+  return base + '#join=' + code + (seed == null ? '' : '&seed=' + seed);
 }
 
 /** The room a `#join=CODE` link asks for, or null. */
@@ -438,7 +441,7 @@ function initSaveUi(hasSavedWorld) {
     hostCoop: hostThisWorld,
     joinCoop: joinSomeoneElse,
     leaveCoop: leaveTheRoom,
-    coopLink: () => (roomCode() ? coopLinkFor(roomCode(), WORLD_SEED) : null),
+    coopLink: () => (roomCode() ? coopLinkFor(roomCode(), WORLD_SEED, { shared: true }) : null),
     goToPlayer: teleportToPlayer,
     switchWorld: goToWorld,
     createWorld: makeWorld,
@@ -458,6 +461,12 @@ function initSaveUi(hasSavedWorld) {
 window.addEventListener('pagehide', () => {
   saveWorld();
   flushPacing();
+  // Tell the room at once, so a reload never leaves a ghost of this player.
+  leaveRoomNow();
+});
+window.addEventListener('pageshow', (event) => {
+  // Back from the browser's page cache: the room was left on the way out.
+  if (event.persisted) resumeRoom();
 });
 window.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {

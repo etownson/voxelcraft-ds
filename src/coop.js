@@ -131,6 +131,8 @@ let timeTimer = 0;
 let containerTimer = 0;
 let statusLine = '';
 let statusError = false;
+/** The wire's last error the status line showed, so its clearing can be said too. */
+let shownNetError = null;
 
 /** Block edits made here this frame, sent as one message. */
 const outbox = [];
@@ -201,6 +203,8 @@ function install() {
   net.onNetStatus(() => {
     const error = net.netError();
     if (error) setStatus(error, true);
+    else if (shownNetError && net.inRoom()) setStatus('Connected. Playing in ' + net.roomCode() + '.', false);
+    shownNetError = error;
     paint();
   });
 

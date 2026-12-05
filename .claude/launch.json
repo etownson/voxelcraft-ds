@@ -18,6 +18,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["tools/dev-server.mjs", "8020"],
       "port": 8020
+    },
+    {
+      "name": "coop-relay",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["wrangler@latest", "dev", "--config", "coop-server/wrangler.toml", "--port", "8787"],
+      "port": 8787
     }
   ]
 }
