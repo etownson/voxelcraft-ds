@@ -1,8 +1,9 @@
 /*
- * Essence: the fuel the beacons want and the enemies pay. It is not an item —
- * it never sits in a slot, never spills from a pack and never burns in a
- * furnace. It is a running total the walker carries, and the only way it moves
- * is by walking through the bubbles a killed enemy leaves behind.
+ * Essence: the fuel the beacons want, paid by the enemies and, a little, by
+ * the animals. It is not an item — it never sits in a slot, never spills
+ * from a pack and never burns in a furnace. It is a running total the
+ * walker carries, and the only way it moves is by walking through the
+ * bubbles a killed mob leaves behind.
  *
  * The bubbles keep their own manners, and they are deliberately worse behaved
  * than item drops. They take a beat to arrive, so the fight that made them

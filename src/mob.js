@@ -262,18 +262,22 @@ let hostileSoundCooldown = 0;
 export const MOB_DEFS = {
   cow: {
     hostile: false, health: 10, speed: 1.15, width: 0.82, height: 1.42,
+    essence: { min: 1, max: 2 },
     drops: [{ id: 'raw_meat', min: 1, max: 2 }, { id: 'leather', min: 0, max: 2 }]
   },
   pig: {
     hostile: false, health: 10, speed: 1.25, width: 0.78, height: 1.18,
+    essence: { min: 1, max: 2 },
     drops: [{ id: 'raw_meat', min: 1, max: 2 }]
   },
   sheep: {
     hostile: false, health: 8, speed: 1.2, width: 0.86, height: 1.34,
+    essence: { min: 1, max: 2 },
     drops: [{ id: 'raw_meat', min: 1, max: 2 }, { id: 'wool', min: 1, max: 1 }]
   },
   chicken: {
     hostile: false, health: 4, speed: 1.5, width: 0.46, height: 0.82,
+    essence: { min: 1, max: 1 },
     // A chicken is a mouthful next to a cow: half the time it gives one raw
     // meat, against the bigger animals' one or two every time.
     drops: [{ id: 'feather', min: 0, max: 2 }, { id: 'raw_meat', min: 0, max: 1 }]
@@ -845,11 +849,14 @@ function dropMobLoot(mob, owner) {
 }
 
 function dropMobEssence(mob, owner) {
-  // Essence is what enemies pay, and only enemies: a herd is food, not fuel.
+  // Essence is chiefly what enemies pay. An animal pays a little too, 1–2
+  // against an enemy's 3–6, so a hunt for meat tops up the purse without
+  // ever standing in for a night's fighting: the herd is thin and slow to
+  // come back, and the beacons are priced in hostile kills.
   // The yield scales with the difficulty of the ground the mob came from, the
   // way its health and bite do: what is hard to kill is worth more to light.
   const yieldToTake = mob.def.essence;
-  if (!mob.def.hostile || !dropEssence || !yieldToTake) return;
+  if (!dropEssence || !yieldToTake) return;
   const base = yieldToTake.min +
     Math.floor(Math.random() * (yieldToTake.max - yieldToTake.min + 1));
   const amount = Math.round(base * (1 + DIFFICULTY_ESSENCE_SCALE * mob.difficulty));

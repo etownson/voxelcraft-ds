@@ -140,7 +140,11 @@ tell when they have outrun what their recipes were meant for (see HUD and UI).
 ### Essence
 
 You earn essence by killing enemies. The amount scales with the enemy's difficulty.
-Enemies drop essence bubbles a short random distance from where they die. You must pick
+Animals pay a little too: 1–2 for a cow, pig or sheep and 1 for a chicken, against an
+enemy's 3–6, scaled by the ground the same way. It is a top-up for a meat hunt, not a
+way round the night: the herd is thin and slow to refill, and every beacon after the
+first is priced in hostile kills.
+Killed mobs drop essence bubbles a short random distance from where they die. You must pick
 them up by running over them, or they fade out and are lost. They take a short time to
 appear, so the player has to think about where they move to collect them in the heat of
 battle.
