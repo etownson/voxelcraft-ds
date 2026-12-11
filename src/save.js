@@ -146,6 +146,9 @@ import { DEFAULT_WORLD_ID, activeWorld, registerWorldKey, worldKey } from './wor
  * game every save before it knew, so it reads as Hard. A world with no save
  * at all is new and starts on Normal.
  *
+ * The satchel charge rides schema 8 as well: a new item id and nothing else.
+ * A charge in the air is not saved; it is gone with its fuse.
+ *
  * Generated storylines ride schema 8 without a bump: `story` is an optional
  * object holding the world's LLM-generated story bible and transmissions,
  * written only when the world has a custom story. A save without it plays

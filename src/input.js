@@ -41,6 +41,7 @@ import { triggerHeldSwing } from './held.js';
 import { hideMiningFeedback, tryIgniteTarget } from './interaction.js';
 import { applyLook, exhaustForMovement, player, turnPlayer, view } from './player.js';
 import { camera, renderer } from './render.js';
+import { cancelChargeThrow, releaseChargeThrow } from './satchel.js';
 import { say } from './say.js';
 import { autoJump, cameraAssist, lockOnAssist } from './settings.js';
 import { caveCarvesAt, sampleColumn, terrainHeight, treeAt } from './worldgen.js';
@@ -905,9 +906,13 @@ document.addEventListener('mouseup', (event) => {
     fallbackLooking = false;
     // Without the pointer the right button is already the look drag, so a bow
     // cannot be held drawn: a click looses a full draw at once.
-    if (!fallbackDragMoved && tryUseSelectedItem()) releaseBowDraw({ full: true });
+    if (!fallbackDragMoved && tryUseSelectedItem()) {
+      releaseBowDraw({ full: true });
+      releaseChargeThrow({ full: true });
+    }
   } else if (event.button === 2) {
     releaseBowDraw();
+    releaseChargeThrow();
   }
 });
 
@@ -930,6 +935,7 @@ document.addEventListener('pointerlockchange', () => {
     fallbackLooking = false;
     fallbackRightDrag = false;
     cancelBowDraw();
+    cancelChargeThrow();
     hideMiningFeedback();
     hideTargetOutline();
     clearSprintLatch();
@@ -1011,6 +1017,7 @@ window.addEventListener('blur', () => {
   pressedKeys.clear();
   leftMouseDown = false;
   cancelBowDraw();
+  cancelChargeThrow();
   fallbackLooking = false;
   fallbackRightDrag = false;
   releasePadMining();
@@ -1381,7 +1388,10 @@ export function updateGamepad(dt) {
   // Trigger release, or losing focus, stops the mining hold; the left trigger
   // coming up looses whatever the bow has drawn.
   if (!gpButton('rt')) releasePadMining();
-  if (!gpButton('lt')) releaseBowDraw();
+  if (!gpButton('lt')) {
+    releaseBowDraw();
+    releaseChargeThrow();
+  }
 
   // The overlay is the main menu now: while it is up, the pad is walking its
   // choices. D-pad left/right still tunes look sensitivity, but that row is

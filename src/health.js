@@ -38,6 +38,7 @@ import {
 import {
   addExhaustion, clearDamage, fadeDamage, flashDamage, paintAir, paintHealth, paintHunger, player
 } from './player.js';
+import { beginChargeThrow } from './satchel.js';
 import { say } from './say.js';
 
 let regenTimer = 0;
@@ -279,6 +280,7 @@ export function tryEatSelectedItem() {
 /** Right-click with something held: eat first, then use it on the world. */
 export function tryUseSelectedItem() {
   if (beginBowDraw()) return true;
+  if (beginChargeThrow()) return true;
   if (tryEatSelectedItem()) return true;
   if (tryShearMob('use')) return true;
   return tryPlaceSelectedBlock();

@@ -28,8 +28,12 @@ import {
   setArcheryWorld, updateArchery
 } from './archery.js';
 import {
+  beginChargeThrow, cancelChargeThrow, charges, chargeWindup, clearCharges, releaseChargeThrow,
+  setSatchelWorld, updateSatchels
+} from './satchel.js';
+import {
   announceArrow, announceArrowBurst, announceBeacon, announceDropCount, announceDropGone, announceExplosion,
-  announceDifficulty, announceMobKilled, announceSleep, announceStoryBeat, announceTntLit, announceToss, claimDrop, coopPause, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
+  announceSatchelBlast, announceSatchelThrow, announceDifficulty, announceMobKilled, announceSleep, announceStoryBeat, announceTntLit, announceToss, claimDrop, coopPause, coopPlayerSpot, coopReport, coopWalkers, coopWorldReady, hurtRemoteWalker, inCoop,
   isCoopGuest, isCoopHost, isRemoteWalker, joinHostWorld, leaveCoop, sendEssence, sendLoot, setCoopView,
   shareEssence, startHosting, toggleCoopPause,
   updateCoop
@@ -554,6 +558,14 @@ setTntExploder((x, y, z, owner) => explode(x, y, z, {
 setTntCatcher((x, y, z, owner) => igniteTnt(x, y, z, { chained: true, owner }));
 setTntLitAnnouncer(announceTntLit);
 
+/* Satchel charges: a throw and a blast here are passed on to the room, and
+ * the mobs are only this browser's to hurt when it is not a guest's. */
+setSatchelWorld({
+  thrown: announceSatchelThrow,
+  blasted: announceSatchelBlast,
+  hurtsMobs: () => !isCoopGuest()
+});
+
 /* And for the block entities, whose whole idea of a screen is the one furnace
  * in front of the player: the screens name it when they have one and draw it,
  * and the tick never has to ask what is open. */
@@ -771,6 +783,7 @@ setDeathView({
     clearSprintLatch();
     releaseMiningButton();
     cancelBowDraw();
+    cancelChargeThrow();
     hideMiningFeedback();
     hideTargetOutline();
     clearMobTarget();
@@ -783,6 +796,7 @@ setDeathView({
       zombie: 'A zombie got you.',
       creeper: 'A creeper found you.',
       tnt: 'You were too close to the TNT.',
+      satchel: 'You were too close to a satchel charge.',
       spider: 'A spider got you.',
       skeleton: 'A skeleton shot you.',
       starving: 'You starved with nothing to eat.',
@@ -1537,6 +1551,27 @@ window.__voxelcraft = {
       stuck: arrow.stuck
     }));
   },
+  /**
+   * Wind up the satchel charge in hand for `seconds` and let go; says what
+   * is in the air. A full wind-up is half a second.
+   */
+  throwCharge(seconds = 0.5) {
+    if (!beginChargeThrow()) return { thrown: false, reason: 'no satchel charge in hand' };
+    const windup = Math.max(0.001, Number(seconds) || 0);
+    updateSatchels(windup);
+    const wound = chargeWindup();
+    const thrown = releaseChargeThrow();
+    return { thrown, windup: wound, charges: this.charges() };
+  },
+  /** Every satchel charge in the air or rolling, and its fuse left. */
+  charges() {
+    return charges.map((charge) => ({
+      pos: [charge.pos.x, charge.pos.y, charge.pos.z],
+      vel: [charge.vel.x, charge.vel.y, charge.vel.z],
+      fuse: charge.fuse,
+      picture: charge.picture
+    }));
+  },
   /** Light the TNT at a cell, as a torch held to it would. */
   ignite(x, y, z) {
     return igniteTnt(Math.floor(x), Math.floor(y), Math.floor(z));
@@ -1618,6 +1653,7 @@ window.__voxelcraft = {
     }
     mobs.length = 0;
     clearArrows();
+    clearCharges();
     return removed;
   },
   hurtMob(serial, amount = 5) {
@@ -2619,6 +2655,7 @@ window.__voxelcraft = {
       updateMobs(dt);
       updateTnt(dt);
       updateArchery(dt);
+      updateSatchels(dt);
       updateHealth(dt);
       updateBurning(dt);
       updateBreath(dt);
@@ -2658,6 +2695,7 @@ window.__voxelcraft = {
       updateMobs(dt);
       updateTnt(dt);
       updateArchery(dt);
+      updateSatchels(dt);
       updateHealth(dt);
       updateBurning(dt);
       updateBreath(dt);
@@ -2967,6 +3005,7 @@ function animate(now) {
     // pictures of the host's and only flash.
     updateTnt(dt);
     updateArchery(dt);
+    updateSatchels(dt);
     if (!uiOpen) updateHeldItem(dt, heldFrame());
     updateHealth(dt);
     updateBurning(dt);

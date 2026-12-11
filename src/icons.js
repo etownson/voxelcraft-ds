@@ -658,6 +658,22 @@ const MATERIAL_ICON_PAINTERS = {
     px(8, 6, '#ece4d0', 3, 1);
     px(11, 4, '#3a2a22', 1, 1);
   },
+  satchel_charge(px) {
+    // A stitched leather pouch, a band of wool round its middle, and a lit
+    // fuse standing out of the top.
+    px(3, 5, '#7c5228', 10, 8);
+    px(4, 4, '#96682f', 8, 1);
+    px(4, 6, '#b58548', 8, 6);
+    px(5, 6, '#d3a766', 3, 1);
+    px(3, 8, '#f2f0e6', 10, 2);
+    px(4, 9, '#d8d5c8', 8, 1);
+    px(4, 12, '#5c3c1c', 8, 1);
+    px(5, 11, '#5c3c1c', 1, 1);
+    px(10, 11, '#5c3c1c', 1, 1);
+    px(8, 2, '#3a2a22', 1, 2);
+    px(9, 1, '#ffb040', 1, 1);
+    px(8, 1, '#ffe27a', 1, 1);
+  },
   gunpowder(px) {
     // A small grey heap of grains, darker at the foot, a few loose specks.
     px(6, 6, '#8a8a8e', 4, 1);

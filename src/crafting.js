@@ -204,6 +204,13 @@ export const RECIPES = [
     id: 'explosive_arrows', pattern: ['.A.', 'ATA', '.A.'],
     key: { A: 'arrow', T: 'tnt' },
     unlockedBy: 3, result: { id: 'explosive_arrow', count: 8 }
+  },
+  {
+    // Two hides sewn round two pinches of gunpowder, two fleeces packed
+    // between: the satchel charge, thrown by hand.
+    id: 'satchel_charge', pattern: ['LGL', 'WGW'],
+    key: { L: 'leather', G: 'gunpowder', W: 'wool' },
+    unlockedBy: 4, result: { id: 'satchel_charge', count: 1 }
   }
 ];
 

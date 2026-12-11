@@ -1385,18 +1385,23 @@ function explodeCreeper(mob) {
  * - `hurtMobs` (default false): hurt and shove mobs too; a kill pays `owner`.
  * - `mobDamage`: the blow to mobs at point blank (default `damage`).
  * - `reach`: how far the blow carries (default twice the power).
+ * - `localWalkerOnly` (default false): of the players, hurt only this
+ *   browser's own, for a blast every browser runs its own share of.
+ * - `announce` (default true): tell co-op of the blast through the seam.
  */
 export function explode(cx, cy, cz, options) {
   const {
     power, damage, cause, floorY = cy, owner = null,
-    breakBlocks = true, hurtWalkers = true, hurtMobs = false, mobDamage = damage
+    breakBlocks = true, hurtWalkers = true, hurtMobs = false, mobDamage = damage,
+    localWalkerOnly = false, announce = true
   } = options;
   const reach = options.reach ?? power * 2;
+  const walkers = !hurtWalkers ? [] : localWalkerOnly ? [mobWalker()] : walkerList();
   // Who the blast can see is settled before it opens the crater, so the wall
   // that shielded someone still counts even though the blast then breaks it.
   const exposures = new Map();
   if (hurtWalkers) {
-    for (const walker of walkerList()) {
+    for (const walker of walkers) {
       const distance = Math.hypot(walker.pos.x - cx, walker.pos.y + 0.9 - cy, walker.pos.z - cz);
       if (distance < reach) exposures.set(walker, blastExposure(cx, cy, cz, walker));
     }
@@ -1474,10 +1479,10 @@ export function explode(cx, cy, cz, options) {
   }
 
   explosionEffectsAt(cx, cy, cz);
-  if (mobExploded) mobExploded(cx, cy, cz);
+  if (announce && mobExploded) mobExploded(cx, cy, cz);
 
   // Everyone close enough feels it, not only the walker the creeper wanted.
-  for (const walker of hurtWalkers ? walkerList() : []) {
+  for (const walker of walkers) {
     const playerCx = walker.pos.x;
     const playerCy = walker.pos.y + 0.9;
     const playerCz = walker.pos.z;

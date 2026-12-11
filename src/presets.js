@@ -34,6 +34,9 @@ const KIT_AFTER_TWO = [['bow', 1], ['arrow', 32], ['bucket', 1], ['bread', 8], [
    3's, so it waits for stage 4. */
 const TNT_AFTER_TWO = [['tnt', 4], ['gunpowder', 6]];
 const TNT_AFTER_THREE = [...TNT_AFTER_TWO, ['explosive_arrow', 8]];
+/* The satchel charge is beacon 4's, and its leather and wool are what the
+   herd has paid since beacon 1, so stage 5 starts with a couple. */
+const TNT_AFTER_FOUR = [...TNT_AFTER_THREE, ['satchel_charge', 2]];
 
 const KITS = {
   // Lit within minutes of landing: the recipes have just arrived, and all the
@@ -42,7 +45,7 @@ const KITS = {
   2: { pack: [...tools('wood'), ...BASE_KIT], armour: [] },
   3: { pack: [...tools('stone'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8], ...TNT_AFTER_TWO], armour: armour('leather') },
   4: { pack: [...tools('iron'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8], ['diamond', 3], ...TNT_AFTER_THREE], armour: armour('iron') },
-  5: { pack: [...tools('diamond'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8], ...TNT_AFTER_THREE], armour: armour('diamond') }
+  5: { pack: [...tools('diamond'), ...KIT_AFTER_TWO, ...BASE_KIT, ['iron_ingot', 8], ...TNT_AFTER_FOUR], armour: armour('diamond') }
 };
 
 /** The kit for a walker who has just lit beacon `stage` (1 to 5), or null. */

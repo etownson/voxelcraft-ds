@@ -347,8 +347,14 @@ Crafting table (3×3) recipes:
 | Diamond leggings   |
 | Diamond boots      |
 | Diamond bow        |
+| Satchel Charge     |
 
 The diamond bow is the same arc again with diamonds in place of the sticks.
+
+The satchel charge is two leather over two gunpowder over two wool (`LGL` over `WGW`),
+which makes one: gunpowder packed in fleece and sewn into hide, thrown by hand. It is
+what the hides and fleeces left over after the bed and the leather armour are for. See
+TNT and the explosive arrow.
 
 ### Beacon 5
 
@@ -1398,7 +1404,8 @@ nearer block still wins a right click outright: a crafting table with a cow pres
 behind it opens. Holding the left button down answers once, then swings in silence.
 
 Fleece never grows back: a fleecy hillside is worth fencing. The shorn model drops the
-fleece layer and shows bare skin. Wool's only use is the bed, which beacon 1 already taught: a sheep killed
+fleece layer and shows bare skin. Wool goes into the bed, which beacon 1 already taught, and
+from beacon 4 into the satchel charge, two to a charge: a sheep killed
 before there are shears pays one wool, so the first bed costs three sheep.
 
 ## Archery and the night's newcomers
@@ -1437,6 +1444,29 @@ tells every guest of each charge it lights so the hiss and flash play everywhere
 arrives with the host's block edits. An explosive arrow bursts in the browser of whoever shot it,
 as all their arrows hit there; a guest's burst reaches the host as one hit per mob, each under
 the guest's cap, and the others see the flash.
+
+**The satchel charge** (beacon 4) is the hand-thrown answer to a crowd too thick for the
+explosive arrow. Two leather, two wool and two gunpowder make one; it stacks to sixteen.
+With one in hand, hold the use button to wind up (half a second for a full throw) and let
+go to throw it; without pointer lock a right click throws a full wind-up at once. A full
+throw leaves the hand at 14 blocks a second, a third of an arrow's speed, so it reaches
+about as far as a lob and no farther. It arcs under gravity, bounces off walls and the
+ground at a third of its speed, rolls to a stop, slows hard in water, and passes through
+mobs. It hisses as it leaves the hand and goes off 1.55 s after the throw, TNT's fuse,
+wherever it has got to by then, so a mob has a moment to walk out of it and a throw into
+the feet of a crowd lands best.
+
+The blast is power 3 reaching five blocks, on the same falloff and cover as every other:
+40 to a mob at its heart (the explosive arrow's is 24) and TNT's 14 to a player. It breaks
+no blocks; TNT is still the way to quarry. It hurts every player in reach, the thrower
+included, so a short throw or a charge that rolls back down a slope costs health, and in
+co-op it can hurt a friend standing in the crowd. A kill pays whoever threw it.
+
+In co-op the thrower's browser flies the charge and says when and where it went off; the
+others draw the throw as a picture that hisses and is gone with its fuse. Every browser
+then hurts only its own player by that blast, and the host, whose mobs they are, hurts the
+mobs with the host's own numbers and pays the kills to the thrower. So a guest's charge is
+not held to the guest's per-hit cap, and its damage is never the guest's word.
 
 ## Block changes and persistence
 
@@ -1954,7 +1984,9 @@ settlement rule is broken), mobs (`mobs`, `mobInfo`,
 `spawnPassive`, `spawnHostile`, `spawnReport` with caps and refusal tallies), archery
 (`loose(seconds)` draws the bow in hand that long and lets go, `arrows()` lists what is
 in the air or stuck and of which kind), TNT (`ignite(x, y, z)` lights a charge as a torch
-would, `tnt()` lists those burning), time and
+would, `tnt()` lists those burning), satchel charges (`throwCharge(seconds)` winds up
+the charge in hand that long and throws it, `charges()` lists those in the air or
+rolling with their fuse), time and
 simulation (`setTime`, `setTimeScale`, `tick`, `simulate(seconds, input)`), screens and
 the shelf (`screen`, `openGive`, `giveList`), the mission tour (`visitBeacon(stop)`,
 `beaconTour(direction)`, `tourStop()`), the main menu (`menuState()` — open, page,

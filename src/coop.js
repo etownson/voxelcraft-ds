@@ -47,6 +47,7 @@ import * as THREE from 'three';
 import {
   EXPLOSIVE_ARROW, PLAIN_ARROW, REMOTE_MOB_ARROW, REMOTE_PLAYER_ARROW, launchArrow, showArrowBurst
 } from './archery.js';
+import { launchCharge, satchelBlast } from './satchel.js';
 import { BLOCKS, createBlockEntity } from './blocks.js';
 import { acceptRemoteBeacon } from './beacons.js';
 import { markWorldDirty, setBlockEditListener, withEditsSilenced, world } from './chunks.js';
@@ -343,6 +344,19 @@ function install() {
     if (!net.isGuest() || from !== net.hostId() || !d) return;
     if (![d.x, d.y, d.z].every(Number.isInteger) || !Number.isFinite(d.f)) return;
     showLitTnt(d.x, d.y, d.z, d.f);
+  });
+  // Someone threw a satchel charge: a picture of it flies here and hisses.
+  on('satchel', (d) => {
+    if (!Array.isArray(d.p) || d.p.length !== 6 || !d.p.every(Number.isFinite)) return;
+    const [x, y, z, vx, vy, vz] = d.p;
+    launchCharge(x, y, z, vx, vy, vz, { picture: true, fuse: Number(d.f) || 0 });
+  });
+  // Someone's satchel charge went off in their browser. Every browser hurts
+  // its own walker by it; the host, whose mobs they are, hurts the mobs and
+  // pays the kills to the thrower.
+  on('sblast', (d, from) => {
+    if (!Array.isArray(d) || d.length !== 3 || !d.every(Number.isFinite)) return;
+    satchelBlast(d[0], d[1], d[2], { owner: from, hurtMobs: net.isHost() });
   });
   // Only the host lights beacons; anyone else's word for one is not taken.
   on('beacon', (d, from) => {
@@ -726,6 +740,16 @@ export function announceArrow(x, y, z, vx, vy, vz, damage, byWalker, kind = PLAI
    'boom' with every other blast, so only a guest's needs saying. */
 export function announceArrowBurst(x, y, z) {
   if (net.inRoom() && !net.isHost()) net.send('burst', [x, y, z].map(round2));
+}
+
+/** A satchel charge thrown here: everyone else draws it flying. */
+export function announceSatchelThrow(x, y, z, vx, vy, vz, fuse) {
+  if (net.inRoom()) net.send('satchel', { p: [x, y, z, vx, vy, vz].map(round2), f: round2(fuse) });
+}
+
+/** A satchel charge thrown here went off: everyone else takes their share. */
+export function announceSatchelBlast(x, y, z) {
+  if (net.inRoom()) net.send('sblast', [x, y, z].map(round2));
 }
 
 /** The host changed the world's difficulty setting: every guest takes it on. */

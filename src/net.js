@@ -16,7 +16,7 @@
  */
 
 /** Bumped whenever a message changes shape, so mismatched builds refuse each other. */
-export const NET_PROTOCOL = 5;
+export const NET_PROTOCOL = 6;
 
 /** The game's relay. `?relay=ws://localhost:8787` points a test page at `wrangler dev`. */
 const RELAY_URL = (() => {

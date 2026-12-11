@@ -604,6 +604,12 @@ defineItem({ id: 'arrow', name: 'Arrow', kind: 'material', stack: 64 });
 // The bow looses one only while a stack sits in the hotbar.
 defineItem({ id: 'gunpowder', name: 'Gunpowder', kind: 'material', stack: 64 });
 defineItem({ id: 'explosive_arrow', name: 'Explosive Arrow', kind: 'material', stack: 64 });
+// The satchel charge (beacon 4) is gunpowder packed in wool and sewn into
+// leather, the use for hides and fleece once the bed and the leather armour
+// are made. Wound up and thrown by hand, it goes off on a fuse wherever it has
+// rolled to: a bigger blast than the explosive arrow's that breaks nothing
+// but hurts every player in reach. See satchel.js.
+defineItem({ id: 'satchel_charge', name: 'Satchel Charge', kind: 'material', stack: 16 });
 
 // A bucket is the one item that carries something with it. Minecraft stacks
 // empty buckets sixteen and never stacks a full one, so the two states are two
