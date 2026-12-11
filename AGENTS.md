@@ -165,8 +165,8 @@ half a day's walk and a hunt for each of the other four. `src/pacing.js` logs
 real play per beacon in every world (`window.__voxelcraft.pacing()`) and marks
 a run assisted when a debug verb or key bent it. `tools/pace-estimate.js` works
 out what each beacon should take from the game's own numbers (prices, hostile
-mix, health and essence scaling, sword damage, night length) and sets the log
-beside it:
+mix, the animals hunted by day, health and essence scaling, sword damage, night
+length) and sets the log beside it:
 
 ```js
 fetch('tools/pace-estimate.js').then(r => r.text()).then(eval)
