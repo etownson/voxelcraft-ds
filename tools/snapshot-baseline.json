@@ -82,6 +82,7 @@
       "arrow||||||||",
       "gunpowder||||||||",
       "explosive_arrow||||||||",
+      "satchel_charge||||||||",
       "bucket||||||||",
       "water_bucket||||||||",
       "lava_bucket||||||||",
@@ -217,7 +218,8 @@
       "diamond_bow_alt=diamond_bowx1=XS./X.S/XS.=4shut",
       "arrows=arrowx8=C/S/F=2shut",
       "tnt=tntx1=GSG/SGS/GSG=2shut",
-      "explosive_arrows=explosive_arrowx4=.A./ATA/.A.=3shut",
+      "explosive_arrows=explosive_arrowx8=.A./ATA/.A.=3shut",
+      "satchel_charge=satchel_chargex1=LGL/WGW=4shut",
       "wood_pickaxe=wood_pickaxex1=XXX/.S./.S.=1shut",
       "wood_sword=wood_swordx1=X/X/S=1shut",
       "wood_axe=wood_axex1=XX/XS/.S=1shut",
@@ -274,7 +276,7 @@
       "purse:31+31->31",
       "lit:1",
       "journal:16",
-      "forward:4/61"
+      "forward:4/62"
     ],
     "crafting": [
       "planks:OK",
