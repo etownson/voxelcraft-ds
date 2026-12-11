@@ -210,7 +210,7 @@ export const RECIPES = [
     // between: the satchel charge, thrown by hand.
     id: 'satchel_charge', pattern: ['LGL', 'WGW'],
     key: { L: 'leather', G: 'gunpowder', W: 'wool' },
-    unlockedBy: 4, result: { id: 'satchel_charge', count: 1 }
+    unlockedBy: 2, result: { id: 'satchel_charge', count: 1 }
   }
 ];
 

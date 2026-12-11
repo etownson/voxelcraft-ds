@@ -276,6 +276,7 @@ Crafting table (3×3) recipes:
 | Wood bow              |
 | Arrow ×8              |
 | TNT                   |
+| Satchel Charge        |
 
 The bow is three sticks bent into the arc with three strings down the open side, mirrored
 either way. An arrow is a chip of cobblestone over a stick over a feather; Minecraft tips
@@ -289,6 +290,12 @@ the night's newcomers.
 TNT is Minecraft's: five gunpowder in an X with four sand in the gaps. Gunpowder comes only
 from creepers killed before they blow, 0–2 each, so a handful of charges is a few nights'
 work. See TNT and the explosive arrow.
+
+The satchel charge is two leather over two gunpowder over two wool (`LGL` over `WGW`),
+which makes one: gunpowder packed in fleece and sewn into hide, thrown by hand. It comes
+here so the hides and fleeces left over after the bed and the leather armour have a use
+straight away, and so the walker has something against a crowd a beacon before the
+explosive arrow. See TNT and the explosive arrow.
 
 ### Beacon 3
 
@@ -347,14 +354,8 @@ Crafting table (3×3) recipes:
 | Diamond leggings   |
 | Diamond boots      |
 | Diamond bow        |
-| Satchel Charge     |
 
 The diamond bow is the same arc again with diamonds in place of the sticks.
-
-The satchel charge is two leather over two gunpowder over two wool (`LGL` over `WGW`),
-which makes one: gunpowder packed in fleece and sewn into hide, thrown by hand. It is
-what the hides and fleeces left over after the bed and the leather armour are for. See
-TNT and the explosive arrow.
 
 ### Beacon 5
 
@@ -1405,7 +1406,7 @@ behind it opens. Holding the left button down answers once, then swings in silen
 
 Fleece never grows back: a fleecy hillside is worth fencing. The shorn model drops the
 fleece layer and shows bare skin. Wool goes into the bed, which beacon 1 already taught, and
-from beacon 4 into the satchel charge, two to a charge: a sheep killed
+from beacon 2 into the satchel charge, two to a charge: a sheep killed
 before there are shears pays one wool, so the first bed costs three sheep.
 
 ## Archery and the night's newcomers
@@ -1445,8 +1446,8 @@ arrives with the host's block edits. An explosive arrow bursts in the browser of
 as all their arrows hit there; a guest's burst reaches the host as one hit per mob, each under
 the guest's cap, and the others see the flash.
 
-**The satchel charge** (beacon 4) is the hand-thrown answer to a crowd too thick for the
-explosive arrow. Two leather, two wool and two gunpowder make one; it stacks to sixteen.
+**The satchel charge** (beacon 2) is the first answer to a crowd, thrown by hand a beacon
+before the explosive arrow arrives. Two leather, two wool and two gunpowder make one; it stacks to sixteen.
 With one in hand, hold the use button to wind up (half a second for a full throw) and let
 go to throw it; without pointer lock a right click throws a full wind-up at once. A full
 throw leaves the hand at 14 blocks a second, a third of an arrow's speed, so it reaches
