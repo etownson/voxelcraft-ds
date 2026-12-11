@@ -314,11 +314,11 @@ Crafting table (3×3) recipes:
 | Iron leggings   |
 | Iron boots      |
 | Iron bow        |
-| Explosive Arrow ×4 |
+| Explosive Arrow ×8 |
 
 The iron bow is the wood bow's arc with iron ingots in place of the sticks.
 
-The explosive arrow is four arrows in a plus round a TNT, which makes four: a quarter of a
+The explosive arrow is four arrows in a plus round a TNT, which makes eight: an eighth of a
 charge on each. See TNT and the explosive arrow.
 
 Lighting beacon 3 also arms the night: skeleton archers join the hostiles. See Archery

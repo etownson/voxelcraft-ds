@@ -199,11 +199,11 @@ export const RECIPES = [
     unlockedBy: 2, result: { id: 'tnt', count: 1 }
   },
   {
-    // Four arrows round a TNT make four explosive arrows: a quarter of a
+    // Four arrows round a TNT make eight explosive arrows: an eighth of a
     // charge on each, enough to burst among a crowd without breaking ground.
     id: 'explosive_arrows', pattern: ['.A.', 'ATA', '.A.'],
     key: { A: 'arrow', T: 'tnt' },
-    unlockedBy: 3, result: { id: 'explosive_arrow', count: 4 }
+    unlockedBy: 3, result: { id: 'explosive_arrow', count: 8 }
   }
 ];
 
