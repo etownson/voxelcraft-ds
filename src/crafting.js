@@ -207,10 +207,10 @@ export const RECIPES = [
   },
   {
     // Two hides sewn round two pinches of gunpowder, two fleeces packed
-    // between: the satchel charge, thrown by hand.
+    // between: four satchel charges, thrown by hand.
     id: 'satchel_charge', pattern: ['LGL', 'WGW'],
     key: { L: 'leather', G: 'gunpowder', W: 'wool' },
-    unlockedBy: 2, result: { id: 'satchel_charge', count: 1 }
+    unlockedBy: 2, result: { id: 'satchel_charge', count: 4 }
   }
 ];
 
