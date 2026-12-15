@@ -14,6 +14,22 @@
   }
 }
 </script>
+<!-- Cloudflare Web Analytics. Visit with ?notrack to stop counting this browser, ?track to undo. -->
+<script>
+(function () {
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.has('notrack')) localStorage.setItem('notrack', '1');
+    if (q.has('track')) localStorage.removeItem('notrack');
+    if (localStorage.getItem('notrack')) return;
+  } catch (e) {}
+  var s = document.createElement('script');
+  s.defer = true;
+  s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  s.setAttribute('data-cf-beacon', '{"token": "1df85de0134145e5a611a449f36a5d55"}');
+  document.head.appendChild(s);
+})();
+</script>
 </head>
 <body>
 <div id="viewport"></div>
