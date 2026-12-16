@@ -912,6 +912,7 @@ export function renderScreen() {
     giveLayout.append(buildGiveColumn());
     screenBody.append(giveLayout);
     if (gamepadState.active) applyPadCursorFocus(false);
+    refreshItemTip();
     return;
   }
 
@@ -931,6 +932,7 @@ export function renderScreen() {
     }
     journalNav.clear();
     journalNav.focus(journalBook.firstFocus());
+    refreshItemTip();
     return;
   }
 
@@ -977,6 +979,7 @@ export function renderScreen() {
   renderArmorBar();
 
   if (gamepadState.active) applyPadCursorFocus(false);
+  refreshItemTip();
 }
 
 /* ---------- Gamepad navigation for inventory/crafting ---------- */
@@ -1186,6 +1189,8 @@ function applyPadCursorFocus(reposition) {
     cursorX = rect.left + rect.width / 2;
     cursorY = rect.top + rect.height / 2;
     updateCursorVisual();
+  } else {
+    refreshItemTip();
   }
 }
 
@@ -1672,6 +1677,7 @@ function handleScreenSlotClick(container, index, button, shift) {
 
 export function updateCursorVisual() {
   const held = cursorCarried();
+  refreshItemTip();
   if (!held) {
     cursorStackEl.classList.add('hidden');
     return;
@@ -1684,6 +1690,65 @@ export function updateCursorVisual() {
   cursorStackEl.style.left = cursorX + 'px';
   cursorStackEl.style.top = cursorY + 'px';
 }
+
+/* ---------- Item tooltips ---------- */
+
+/* The slots carry their words in `title`, but the browser's own tooltip waits
+   a second, and every click redraws the panel and starts that wait again. So
+   the first hover moves the words to `data-tip`, which this box shows at once
+   beside the pointer (or beside the pad's highlight). It stands aside while the
+   cursor carries a stack, so it never covers where that stack is going. */
+const itemTipEl = document.getElementById('item-tip');
+
+function itemTipTarget() {
+  if (!activeScreen || cursorCarried()) return null;
+  let el = gamepadState.active ? screenBody.querySelector('.pad-focus') : null;
+  if (!el) {
+    const under = document.elementFromPoint(cursorX, cursorY);
+    el = under ? under.closest('[title], [data-tip]') : null;
+  }
+  if (!el || !screenBody.contains(el)) return null;
+  if (el.hasAttribute('title')) {
+    el.dataset.tip = el.title;
+    el.removeAttribute('title');
+  }
+  return el.dataset.tip ? el : null;
+}
+
+function refreshItemTip() {
+  if (!itemTipEl) return;
+  const el = itemTipTarget();
+  if (!el) {
+    itemTipEl.classList.add('hidden');
+    return;
+  }
+
+  // The name on top, then each note the words were joined with on a line.
+  const [name, ...notes] = el.dataset.tip.split(/\s+[\u2014\u00b7]\s+/);
+  const head = document.createElement('div');
+  head.className = 'tip-name';
+  head.textContent = name;
+  itemTipEl.replaceChildren(head, ...notes.map((note) => {
+    const line = document.createElement('div');
+    line.textContent = note;
+    return line;
+  }));
+  itemTipEl.classList.remove('hidden');
+
+  const byPad = el.classList.contains('pad-focus');
+  const rect = byPad ? el.getBoundingClientRect() : null;
+  const w = itemTipEl.offsetWidth;
+  const h = itemTipEl.offsetHeight;
+  let x = byPad ? rect.right + 8 : cursorX + 16;
+  let y = byPad ? rect.top : cursorY + 18;
+  if (x + w > window.innerWidth - 4) x = (byPad ? rect.left : cursorX - 8) - w - 8;
+  if (y + h > window.innerHeight - 4) y = window.innerHeight - 4 - h;
+  itemTipEl.style.left = Math.max(4, x) + 'px';
+  itemTipEl.style.top = Math.max(4, y) + 'px';
+}
+
+// The recipe strip scrolls under a still pointer, so the slot beneath changes.
+screenBody.addEventListener('scroll', refreshItemTip, true);
 
 screenBody.addEventListener('mousedown', (event) => {
   const slotEl = event.target.closest('.inv-slot');

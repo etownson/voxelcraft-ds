@@ -741,6 +741,12 @@ empty hand shows nothing.
   the rules listed under Player and controls, and a pad pick in the grid answers with
   the simple UI click — the same tick the hotbar makes. The crafting result pad keeps
   its own chime, so a craft is not a click with a second answer on top
+- **Tooltips.** In every screen, a slot under the pointer (or under the pad's
+  highlight) shows its tooltip at once beside it: the item's name on top, then a line
+  each for what a furnace still owes it, what a packed chest holds, its durability
+  left, or what a recipe is missing. The browser's own tooltip waited a second and
+  restarted on every click's redraw, so it hardly ever showed. The box stands aside
+  while the cursor carries a stack, so it never covers where the stack is going
 
 ## Crafting system
 
