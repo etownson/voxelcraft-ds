@@ -471,8 +471,8 @@ export function tryLightBeacon(x, y, z) {
   setRecipesTransmitted(beaconsActivated);
   markWorldDirty();
 
-  raiseBeaconBeam(site);
-  spawnBurstParticles(x + 0.5, y + 1.2, z + 0.5, beaconColor(site.index), 24, 4.2);
+  raiseBeaconBeam(site, true);
+  spawnBurstParticles(x + 0.5, y + 1.2, z + 0.5, beaconColor(site.index), 28, 4.6);
   playBeaconSound();
 
   beaconLit(index);
@@ -500,9 +500,9 @@ export function acceptRemoteBeacon(index, remoteLines = null) {
   beaconsActivated = index + 1;
   setRecipesTransmitted(beaconsActivated);
   markWorldDirty();
-  for (const i of lighting) raiseBeaconBeam(beaconSites()[i]);
+  for (const i of lighting) raiseBeaconBeam(beaconSites()[i], i === index);
   const site = beaconSites()[index];
-  spawnBurstParticles(site.x + 0.5, site.y + 1.2, site.z + 0.5, beaconColor(site.index), 24, 4.2);
+  spawnBurstParticles(site.x + 0.5, site.y + 1.2, site.z + 0.5, beaconColor(site.index), 28, 4.6);
   playBeaconSound();
   deliverTransmission(remoteLines || resolveTransmission(index));
   paintMission();
@@ -518,12 +518,13 @@ export function restoreBeaconProgress(activated) {
   beaconsActivated = clamp(Math.trunc(Number(activated) || 0), 0, BEACON_COUNT);
   setRecipesTransmitted(beaconsActivated);
   for (const site of beaconSites()) {
-    if (site.index < beaconsActivated) raiseBeaconBeam(site);
+    if (site.index < beaconsActivated) raiseBeaconBeam(site, false);
   }
+  syncDormantMarkers();
   paintMission();
 }
 
-/* ---------- The beams ---------- */
+/* ---------- The beams & ancient-relic orbitals ---------- */
 
 /* A lit beacon puts a column of light up out of itself, drawn here rather than
    in any chunk: its position is known whether or not the monument's column is
@@ -536,60 +537,266 @@ function beaconColor(index) {
 }
 
 const beams = new Map();
+const dormantMarkers = new Map();
+const shockwaves = [];
 const beamMaterials = new Map();
 let beamGeometries = null;
+let beaconVisualTime = 0;
+let beaconEnhanced = true;
 
-/* One pair of materials per colour, shared by whichever monument wears it. The
-   wide shell adds its light over everything behind it, and the narrower core is
-   the part whose hue survives a bright daytime sky: additive alone washes an
-   orange column to near-white against the blue, which is how all five beams
-   used to read the same. */
+const BEAM_VERTEX_SHADER = `
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vViewDir;
+  void main() {
+    vUv = uv;
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    vViewDir = normalize(cameraPosition - worldPos.xyz);
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
+  }
+`;
+
+const BEAM_FRAGMENT_SHADER = `
+  uniform vec3 uColor;
+  uniform float uTime;
+  uniform float uStrength;
+  uniform float uSpeed;
+  uniform float uEnhanced;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vViewDir;
+  void main() {
+    float baseFade = smoothstep(0.0, 0.04, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
+    if (uEnhanced < 0.5) {
+      gl_FragColor = vec4(uColor, uStrength * baseFade);
+      return;
+    }
+    float edge = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.65);
+    float bandA = 0.5 + 0.5 * sin(vUv.y * 42.0 - uTime * uSpeed);
+    float bandB = 0.5 + 0.5 * sin(vUv.y * 15.0 - uTime * (uSpeed * 0.55) + 1.8);
+    float pulse = 0.72 + 0.28 * (bandA * 0.65 + bandB * 0.35);
+    vec3 hot = mix(uColor, vec3(1.0, 0.98, 0.92), 0.18 * bandA);
+    float alpha = uStrength * edge * pulse * baseFade;
+    gl_FragColor = vec4(hot, clamp(alpha, 0.0, 0.92));
+  }
+`;
+
 function beamMaterialsFor(color) {
   const cached = beamMaterials.get(color);
   if (cached) return cached;
+  const col = new THREE.Color(color);
   const pair = {
-    glow: new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: 0.3, side: THREE.DoubleSide,
+    glow: new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: col.clone() },
+        uTime: { value: 0 },
+        uStrength: { value: 0.42 },
+        uSpeed: { value: 3.6 },
+        uEnhanced: { value: beaconEnhanced ? 1 : 0 }
+      },
+      vertexShader: BEAM_VERTEX_SHADER,
+      fragmentShader: BEAM_FRAGMENT_SHADER,
+      transparent: true, side: THREE.DoubleSide,
       depthWrite: false, blending: THREE.AdditiveBlending, fog: false
     }),
-    core: new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: 0.62, side: THREE.DoubleSide,
+    core: new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: col.clone() },
+        uTime: { value: 0 },
+        uStrength: { value: 0.78 },
+        uSpeed: { value: 5.4 },
+        uEnhanced: { value: beaconEnhanced ? 1 : 0 }
+      },
+      vertexShader: BEAM_VERTEX_SHADER,
+      fragmentShader: BEAM_FRAGMENT_SHADER,
+      transparent: true, side: THREE.DoubleSide,
       depthWrite: false, blending: THREE.NormalBlending, fog: false
+    }),
+    ring: new THREE.MeshBasicMaterial({
+      color: col.clone().lerp(new THREE.Color(0xf4d06f), 0.35),
+      transparent: true, opacity: 0.85, fog: false
+    }),
+    halo: new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.34, side: THREE.DoubleSide,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
     })
   };
   beamMaterials.set(color, pair);
   return pair;
 }
 
-function raiseBeaconBeam(site) {
+function ensureBeamGeometries() {
+  if (beamGeometries) return;
+  beamGeometries = {
+    glow: new THREE.CylinderGeometry(0.56, 0.48, WORLD_HEIGHT, 12, 1, true),
+    core: new THREE.CylinderGeometry(0.24, 0.24, WORLD_HEIGHT, 10, 1, true),
+    outerRing: new THREE.TorusGeometry(1.18, 0.045, 6, 16),
+    innerRing: new THREE.TorusGeometry(0.82, 0.035, 6, 12),
+    baseHalo: new THREE.RingGeometry(0.45, 1.85, 24),
+    dormantCore: new THREE.OctahedronGeometry(0.22, 0),
+    shockRing: new THREE.RingGeometry(0.7, 1.0, 32)
+  };
+  beamGeometries.baseHalo.rotateX(-Math.PI / 2);
+  beamGeometries.shockRing.rotateX(-Math.PI / 2);
+}
+
+const dormantMaterial = new THREE.MeshBasicMaterial({
+  color: 0x7fe3ef, transparent: true, opacity: 0.52,
+  depthWrite: false, blending: THREE.AdditiveBlending
+});
+
+/** Keep subtle hovering crystal glints over monuments that have not been woken yet. */
+function syncDormantMarkers() {
+  if (!sites) return;
+  ensureBeamGeometries();
+  for (const site of sites) {
+    const key = site.x + ',' + site.z;
+    const isLit = site.index < beaconsActivated;
+    const existing = dormantMarkers.get(key);
+    if (isLit) {
+      if (existing) {
+        scene.remove(existing.mesh);
+        dormantMarkers.delete(key);
+      }
+      continue;
+    }
+    if (!existing) {
+      const mesh = new THREE.Mesh(beamGeometries.dormantCore, dormantMaterial);
+      mesh.position.set(site.x + 0.5, site.y + 2.35, site.z + 0.5);
+      mesh.visible = beaconEnhanced;
+      scene.add(mesh);
+      dormantMarkers.set(key, { mesh, baseY: site.y + 2.35, phase: site.index * 1.37 });
+    }
+  }
+}
+
+function spawnBeaconShockwave(site) {
+  if (!beaconEnhanced) return;
+  ensureBeamGeometries();
+  const mat = new THREE.MeshBasicMaterial({
+    color: beaconColor(site.index),
+    transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+  });
+  const mesh = new THREE.Mesh(beamGeometries.shockRing, mat);
+  mesh.position.set(site.x + 0.5, site.y + 1.25, site.z + 0.5);
+  mesh.renderOrder = 3;
+  scene.add(mesh);
+  shockwaves.push({ mesh, mat, age: 0, maxAge: 1.45 });
+}
+
+function raiseBeaconBeam(site, ignite = false) {
   const key = site.x + ',' + site.z;
   if (beams.has(key)) return;
-  if (!beamGeometries) {
-    // Open-ended cylinders from the emitter to the top of the world: eight
-    // faces each, double-sided, and shared by all five monuments.
-    beamGeometries = {
-      glow: new THREE.CylinderGeometry(0.45, 0.45, WORLD_HEIGHT, 8, 1, true),
-      core: new THREE.CylinderGeometry(0.24, 0.24, WORLD_HEIGHT, 8, 1, true)
-    };
-  }
+  ensureBeamGeometries();
   const materials = beamMaterialsFor(beaconColor(site.index));
   const beam = new THREE.Group();
   const glow = new THREE.Mesh(beamGeometries.glow, materials.glow);
   const core = new THREE.Mesh(beamGeometries.core, materials.core);
-  // The core is drawn last so the hue sits inside the bloom rather than under
-  // it, whichever order the renderer decides to walk the transparent list in.
+  glow.position.y = WORLD_HEIGHT / 2;
+  core.position.y = WORLD_HEIGHT / 2;
   glow.renderOrder = 1;
   core.renderOrder = 2;
-  beam.add(glow, core);
-  beam.position.set(site.x + 0.5, site.y + 1 + WORLD_HEIGHT / 2, site.z + 0.5);
+
+  // Ancient-relic orbital rings and plinth halo hover just above the monument.
+  const outerRing = new THREE.Mesh(beamGeometries.outerRing, materials.ring);
+  const innerRing = new THREE.Mesh(beamGeometries.innerRing, materials.ring);
+  outerRing.position.y = 1.65;
+  innerRing.position.y = 1.65;
+  outerRing.rotation.x = 0.58;
+  innerRing.rotation.x = -0.74;
+  outerRing.visible = beaconEnhanced;
+  innerRing.visible = beaconEnhanced;
+
+  const baseHalo = new THREE.Mesh(beamGeometries.baseHalo, materials.halo);
+  baseHalo.position.y = 0.08;
+  baseHalo.visible = beaconEnhanced;
+  baseHalo.renderOrder = 1;
+
+  beam.add(glow, core, outerRing, innerRing, baseHalo);
+  beam.position.set(site.x + 0.5, site.y + 1, site.z + 0.5);
+  beam.userData = { outerRing, innerRing, baseHalo, phase: site.index * 1.1 };
   scene.add(beam);
   beams.set(key, beam);
+
+  const dormant = dormantMarkers.get(key);
+  if (dormant) {
+    scene.remove(dormant.mesh);
+    dormantMarkers.delete(key);
+  }
+  if (ignite) spawnBeaconShockwave(site);
+}
+
+/** Animate beacon energy bands, counter-rotating orbital rings, dormant crystals and shockwaves. */
+export function updateBeaconVisuals(dt) {
+  if (dt <= 0) return;
+  beaconVisualTime += dt;
+  syncDormantMarkers();
+
+  for (const pair of beamMaterials.values()) {
+    pair.glow.uniforms.uTime.value = beaconVisualTime;
+    pair.core.uniforms.uTime.value = beaconVisualTime;
+  }
+
+  for (const beam of beams.values()) {
+    const { outerRing, innerRing, baseHalo, phase } = beam.userData;
+    if (!outerRing) continue;
+    outerRing.visible = beaconEnhanced;
+    innerRing.visible = beaconEnhanced;
+    baseHalo.visible = beaconEnhanced;
+    if (!beaconEnhanced) continue;
+    outerRing.rotation.z = beaconVisualTime * 0.65 + phase;
+    outerRing.rotation.y = beaconVisualTime * 0.42 + phase;
+    innerRing.rotation.z = -beaconVisualTime * 1.1 - phase;
+    innerRing.rotation.y = -beaconVisualTime * 0.55;
+    const hover = Math.sin(beaconVisualTime * 1.8 + phase) * 0.12;
+    outerRing.position.y = 1.65 + hover;
+    innerRing.position.y = 1.65 - hover * 0.7;
+    const haloScale = 1 + 0.08 * Math.sin(beaconVisualTime * 2.6 + phase);
+    baseHalo.scale.setScalar(haloScale);
+  }
+
+  for (const marker of dormantMarkers.values()) {
+    marker.mesh.visible = beaconEnhanced;
+    if (!beaconEnhanced) continue;
+    marker.mesh.position.y = marker.baseY + Math.sin(beaconVisualTime * 2.1 + marker.phase) * 0.16;
+    marker.mesh.rotation.y = beaconVisualTime * 1.1 + marker.phase;
+    marker.mesh.rotation.x = Math.sin(beaconVisualTime * 0.9 + marker.phase) * 0.35;
+  }
+
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const wave = shockwaves[i];
+    wave.age += dt;
+    const t = wave.age / wave.maxAge;
+    if (t >= 1) {
+      scene.remove(wave.mesh);
+      wave.mat.dispose();
+      shockwaves.splice(i, 1);
+      continue;
+    }
+    const ease = 1 - Math.pow(1 - t, 3);
+    wave.mesh.scale.setScalar(1 + ease * 19);
+    wave.mat.opacity = 0.85 * (1 - t) * (1 - t);
+  }
+}
+
+/** Switch beacon visuals between High (animated orbitals & plasma bands) and Classic. */
+export function setBeaconVisualsEnhanced(on) {
+  beaconEnhanced = !!on;
+  const val = beaconEnhanced ? 1 : 0;
+  for (const pair of beamMaterials.values()) {
+    pair.glow.uniforms.uEnhanced.value = val;
+    pair.core.uniforms.uEnhanced.value = val;
+  }
 }
 
 /** Take every beam down again, for a debug rewind of the mission count. */
 export function clearBeaconBeams() {
   for (const beam of beams.values()) scene.remove(beam);
   beams.clear();
+  for (const marker of dormantMarkers.values()) scene.remove(marker.mesh);
+  dormantMarkers.clear();
 }
 
 /** The mission's picture, for the debug hook and the page's readout. */

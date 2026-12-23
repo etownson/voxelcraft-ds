@@ -12,9 +12,11 @@ import { TILES, tileRect } from './atlas.js';
 import { BLOCKS, fluidSurfaceHeight, isFluid, isLava, isWater } from './blocks.js';
 import {
   B, CHUNK_SIZE, LADDER_PLANK, TORCH_HEIGHT, WALL_TORCH_FOOT, WALL_TORCH_LEAN, WALL_TORCH_RISE,
-  WATER_CORNER_CELLS, WORLD_HEIGHT, blockIndex
+  WATER_CORNER_CELLS, WORLD_HEIGHT, WORLD_SEED, blockIndex, clamp, lerp
 } from './config.js';
+import { hash3i } from './noise.js';
 import { cutoutMaterial, opaqueMaterial, waterMaterial } from './render.js';
+import { sampleColumn } from './worldgen.js';
 
 export const FACES = [
   { n: [1, 0, 0],  u: [0, 0, -1], v: [0, 1, 0], shade: 0.8, kind: 'side' },
@@ -26,7 +28,131 @@ export const FACES = [
 ];
 
 export const FACE_CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-const AO_LEVELS = [0.48, 0.66, 0.83, 1.0];
+const AO_LEVELS = [0.46, 0.65, 0.83, 1.0];
+const DEFAULT_NORMAL = [0, 1, 0];
+const WHITE_TINT = [1, 1, 1];
+const NO_EXTRA = [0, 0];
+
+/**
+ * Sample a 5x5 coarse climate grid across a chunk (step 4 blocks, inclusive
+ * of the far border) so grass, leaves and water blend smoothly across biome
+ * boundaries with zero chunk seams and negligible meshing overhead.
+ */
+function buildClimateGrid(baseX, baseZ) {
+  const temps = new Float32Array(25);
+  const humids = new Float32Array(25);
+  for (let gz = 0; gz < 5; gz++) {
+    for (let gx = 0; gx < 5; gx++) {
+      const col = sampleColumn(baseX + gx * 4, baseZ + gz * 4);
+      const idx = gz * 5 + gx;
+      temps[idx] = col.temp;
+      humids[idx] = col.humid;
+    }
+  }
+  return { temps, humids };
+}
+
+function sampleClimateAt(grid, x, z) {
+  const gx = Math.min(3, x >> 2);
+  const gz = Math.min(3, z >> 2);
+  const fx = (x - gx * 4) * 0.25;
+  const fz = (z - gz * 4) * 0.25;
+  const i00 = gz * 5 + gx;
+  const i10 = i00 + 1;
+  const i01 = i00 + 5;
+  const i11 = i01 + 1;
+  const t0 = lerp(grid.temps[i00], grid.temps[i10], fx);
+  const t1 = lerp(grid.temps[i01], grid.temps[i11], fx);
+  const h0 = lerp(grid.humids[i00], grid.humids[i10], fx);
+  const h1 = lerp(grid.humids[i01], grid.humids[i11], fx);
+  return [lerp(t0, t1, fz), lerp(h0, h1, fz)];
+}
+
+/** Painterly foliage multiplier driven continuously by temperature, humidity and altitude. */
+function foliageTint(temp, humid, y) {
+  const dry = clamp((0.18 - humid) * 1.8, 0, 1);
+  const lush = clamp((humid - 0.04) * 2.2, 0, 1);
+  const warm = clamp((temp + 0.15) * 1.4, 0, 1);
+  const alpine = clamp((y - 72) / 16, 0, 1);
+  let r = 1.0 + dry * 0.14 * warm - lush * 0.18 - alpine * 0.12;
+  let g = 1.02 + lush * 0.07 - dry * 0.04 - alpine * 0.08;
+  let b = 0.88 + lush * 0.12 - dry * 0.14 + alpine * 0.14;
+  return [clamp(r, 0.72, 1.18), clamp(g, 0.84, 1.14), clamp(b, 0.7, 1.12)];
+}
+
+/** Water colour shifts gently from tropical turquoise shallows to crisp alpine cerulean. */
+function waterTint(temp, humid) {
+  const warm = clamp((temp + 0.1) * 1.6, 0, 1);
+  const lush = clamp((humid + 0.1) * 1.4, 0, 1);
+  const r = 0.88 + warm * 0.08 - lush * 0.06;
+  const g = 0.96 + warm * 0.12 + lush * 0.04;
+  const b = 1.04 - warm * 0.06;
+  return [clamp(r, 0.78, 1.08), clamp(g, 0.88, 1.14), clamp(b, 0.92, 1.12)];
+}
+
+/** Purely visual swaying tufts and wildflowers on open turf/desert ground. */
+function appendDecorFlora(builder, world, x, y, z, wx, wz, groundId, temp, humid) {
+  const above = world.getBlock(wx, y + 1, wz);
+  if (above !== B.AIR) return;
+  const h = hash3i(wx, y, wz, (WORLD_SEED ^ 0xF10AA711) >>> 0);
+  const roll = (h & 0xffff) / 65536;
+
+  let tileIndex = -1;
+  let tint = WHITE_TINT;
+  let height = 0.62;
+  if (groundId === B.GRASS) {
+    const density = humid > 0.08 ? 0.24 : (humid < -0.04 ? 0.11 : 0.17);
+    if (roll > density) return;
+    const pick = ((h >>> 16) & 255) / 256;
+    const fTint = foliageTint(temp, humid, y);
+    if (humid > 0.08 && pick < 0.34) {
+      tileIndex = TILES.wild_fern;
+      tint = fTint;
+      height = 0.72;
+    } else if (pick < 0.78) {
+      tileIndex = TILES.wild_grass;
+      tint = fTint;
+      height = 0.56 + ((h >>> 24) & 7) * 0.032;
+    } else if (pick < 0.91) {
+      tileIndex = TILES.wild_flower_gold;
+      tint = WHITE_TINT;
+      height = 0.68;
+    } else {
+      tileIndex = TILES.wild_flower_blue;
+      tint = WHITE_TINT;
+      height = 0.68;
+    }
+  } else if (groundId === B.SAND && temp > 0.1 && humid < -0.05 && y > 50) {
+    if (roll > 0.035) return;
+    tileIndex = TILES.desert_tuft;
+    tint = WHITE_TINT;
+    height = 0.58;
+  } else {
+    return;
+  }
+
+  const rect = tileRect(tileIndex);
+  const sky = skyBrightness(world.getSkyLight(wx, y + 1, wz));
+  const blockLight = blockBrightness(world.getBlockLight(wx, y + 1, wz));
+  const ox = (((h >>> 8) & 15) / 15 - 0.5) * 0.22;
+  const oz = (((h >>> 12) & 15) / 15 - 0.5) * 0.22;
+  const cx = x + 0.5 + ox;
+  const cz = z + 0.5 + oz;
+  const r = 0.32;
+  const y0 = y + 1;
+  const y1 = y0 + height;
+  const shades = [0.68, 0.68, 0.94, 0.94];
+  // aExtra.y >= 1.5 marks purely decorative flora (2.0 anchored root, 2.85 swaying tip).
+  const extra = [[0, 2.0], [0, 2.0], [0, 2.85], [0, 2.85]];
+  builder.quad([
+    [cx - r, y0, cz - r], [cx + r, y0, cz + r],
+    [cx + r, y1, cz + r], [cx - r, y1, cz - r]
+  ], rect, sky, blockLight, shades, DEFAULT_NORMAL, tint, extra);
+  builder.quad([
+    [cx - r, y0, cz + r], [cx + r, y0, cz - r],
+    [cx + r, y1, cz - r], [cx - r, y1, cz + r]
+  ], rect, sky, blockLight, shades, DEFAULT_NORMAL, tint, extra);
+}
 
 class MeshBuilder {
   constructor() {
@@ -35,11 +161,14 @@ class MeshBuilder {
     this.skyLight = [];
     this.blockLight = [];
     this.shade = [];
+    this.normals = [];
+    this.tints = [];
+    this.extras = [];
     this.indices = [];
     this.vertexCount = 0;
   }
 
-  quad(positions, rect, sky, blockLight, shades) {
+  quad(positions, rect, sky, blockLight, shades, normal = DEFAULT_NORMAL, tint = WHITE_TINT, extra = NO_EXTRA, flipDiag = false) {
     const base = this.vertexCount;
     const uvs = [
       [rect.u0, rect.vBottom],
@@ -47,14 +176,25 @@ class MeshBuilder {
       [rect.u1, rect.vTop],
       [rect.u0, rect.vTop]
     ];
+    const skyArr = Array.isArray(sky);
+    const blkArr = Array.isArray(blockLight);
+    const extraPerVertex = Array.isArray(extra[0]);
     for (let i = 0; i < 4; i++) {
       this.positions.push(positions[i][0], positions[i][1], positions[i][2]);
       this.uvs.push(uvs[i][0], uvs[i][1]);
-      this.skyLight.push(sky);
-      this.blockLight.push(blockLight);
+      this.skyLight.push(skyArr ? sky[i] : sky);
+      this.blockLight.push(blkArr ? blockLight[i] : blockLight);
       this.shade.push(shades[i]);
+      this.normals.push(normal[0], normal[1], normal[2]);
+      this.tints.push(tint[0], tint[1], tint[2]);
+      const ex = extraPerVertex ? extra[i] : extra;
+      this.extras.push(ex[0], ex[1]);
     }
-    this.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    if (flipDiag) {
+      this.indices.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+    } else {
+      this.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
     this.vertexCount += 4;
   }
 }
@@ -86,6 +226,7 @@ export function buildChunkMesh(world, chunk) {
   const baseX = chunk.cx * CHUNK_SIZE;
   const baseZ = chunk.cz * CHUNK_SIZE;
   const blocks = chunk.blocks;
+  const climate = buildClimateGrid(baseX, baseZ);
 
   for (let y = 0; y < WORLD_HEIGHT; y++) {
     for (let z = 0; z < CHUNK_SIZE; z++) {
@@ -103,7 +244,9 @@ export function buildChunkMesh(world, chunk) {
         if (isFluid(id)) {
           // Lava is drawn with the opaque terrain: nothing is ever seen through
           // it, so it has no business in the water's blended pass.
-          appendWaterFaces(isLava(id) ? opaque : water, world, x, y, z, wx, wz, id);
+          const [temp, humid] = sampleClimateAt(climate, x, z);
+          const fluidTint = isLava(id) ? WHITE_TINT : waterTint(temp, humid);
+          appendWaterFaces(isLava(id) ? opaque : water, world, x, y, z, wx, wz, id, fluidTint);
           continue;
         }
 
@@ -129,6 +272,16 @@ export function buildChunkMesh(world, chunk) {
           continue;
         }
         const target = block.cutout ? cutout : opaque;
+        let colTemp = 0;
+        let colHumid = 0;
+        let hasClimate = false;
+        if (id === B.GRASS || id === B.LEAVES || id === B.SAND) {
+          [colTemp, colHumid] = sampleClimateAt(climate, x, z);
+          hasClimate = true;
+        }
+        if (hasClimate && (id === B.GRASS || id === B.SAND)) {
+          appendDecorFlora(cutout, world, x, y, z, wx, wz, id, colTemp, colHumid);
+        }
 
         for (const face of FACES) {
           const nx = x + face.n[0];
@@ -152,11 +305,23 @@ export function buildChunkMesh(world, chunk) {
             }
           }
 
-          const sky = skyBrightness(world.getSkyLight(wx + face.n[0], y + face.n[1], wz + face.n[2]));
-          const blockLight = blockBrightness(world.getBlockLight(wx + face.n[0], y + face.n[1], wz + face.n[2]));
+          const bx = wx + face.n[0];
+          const by = y + face.n[1];
+          const bz = wz + face.n[2];
+          const baseSky = world.getSkyLight(bx, by, bz);
+          const baseBlock = world.getBlockLight(bx, by, bz);
+
+          let emissive = 0;
+          if (id === B.BEACON_ACTIVE) emissive = 0.68;
+          else if (id === B.FURNACE_LIT && tileIndex === block.tileFront) emissive = 0.62;
+          else if (id === B.ENCHANTING_TABLE && face.kind === 'top') emissive = 0.26;
+          else if (id === B.DIAMOND_ORE) emissive = 0.14;
+          const wind = id === B.LEAVES ? 0.38 : 0;
 
           const positions = [];
           const shades = [];
+          const skies = [];
+          const blocksLit = [];
           for (let i = 0; i < 4; i++) {
             const cu = FACE_CORNERS[i][0];
             const cv = FACE_CORNERS[i][1];
@@ -165,25 +330,60 @@ export function buildChunkMesh(world, chunk) {
               y + 0.5 + face.n[1] * 0.5 + (face.u[1] * cu + face.v[1] * cv) * 0.5,
               z + 0.5 + face.n[2] * 0.5 + (face.u[2] * cu + face.v[2] * cv) * 0.5
             ]);
-            const side1 = world.isOpaque(
-              wx + face.n[0] + face.u[0] * cu,
-              y + face.n[1] + face.u[1] * cu,
-              wz + face.n[2] + face.u[2] * cu
-            ) ? 1 : 0;
-            const side2 = world.isOpaque(
-              wx + face.n[0] + face.v[0] * cv,
-              y + face.n[1] + face.v[1] * cv,
-              wz + face.n[2] + face.v[2] * cv
-            ) ? 1 : 0;
-            const corner = world.isOpaque(
-              wx + face.n[0] + face.u[0] * cu + face.v[0] * cv,
-              y + face.n[1] + face.u[1] * cu + face.v[1] * cv,
-              wz + face.n[2] + face.u[2] * cu + face.v[2] * cv
-            ) ? 1 : 0;
+            const s1x = bx + face.u[0] * cu;
+            const s1y = by + face.u[1] * cu;
+            const s1z = bz + face.u[2] * cu;
+            const s2x = bx + face.v[0] * cv;
+            const s2y = by + face.v[1] * cv;
+            const s2z = bz + face.v[2] * cv;
+            const crx = bx + face.u[0] * cu + face.v[0] * cv;
+            const cry = by + face.u[1] * cu + face.v[1] * cv;
+            const crz = bz + face.u[2] * cu + face.v[2] * cv;
+
+            const side1 = world.isOpaque(s1x, s1y, s1z) ? 1 : 0;
+            const side2 = world.isOpaque(s2x, s2y, s2z) ? 1 : 0;
+            const corner = (side1 && side2) ? 1 : (world.isOpaque(crx, cry, crz) ? 1 : 0);
             shades.push(face.shade * AO_LEVELS[side1 + side2 + corner]);
+
+            // Smooth voxel light: average the four adjacent non-opaque cells meeting
+            // at this corner so cave openings and torch halos blend cleanly.
+            let skySum = baseSky;
+            let blkSum = baseBlock;
+            let count = 1;
+            if (!side1) {
+              skySum += world.getSkyLight(s1x, s1y, s1z);
+              blkSum += world.getBlockLight(s1x, s1y, s1z);
+              count++;
+            }
+            if (!side2) {
+              skySum += world.getSkyLight(s2x, s2y, s2z);
+              blkSum += world.getBlockLight(s2x, s2y, s2z);
+              count++;
+            }
+            if (!(side1 && side2) && !corner) {
+              skySum += world.getSkyLight(crx, cry, crz);
+              blkSum += world.getBlockLight(crx, cry, crz);
+              count++;
+            }
+            skies.push(skyBrightness(skySum / count));
+            blocksLit.push(blockBrightness(blkSum / count));
           }
 
-          target.quad(positions, tileRect(tileIndex), sky, blockLight, shades);
+          let faceTint = WHITE_TINT;
+          if (hasClimate) {
+            if ((id === B.GRASS && face.kind === 'top') || id === B.LEAVES) {
+              faceTint = foliageTint(colTemp, colHumid, y);
+            } else if (id === B.GRASS && face.kind === 'side') {
+              const ft = foliageTint(colTemp, colHumid, y);
+              faceTint = [lerp(1, ft[0], 0.22), lerp(1, ft[1], 0.22), lerp(1, ft[2], 0.22)];
+            }
+          }
+
+          const flipDiag = (shades[0] + shades[2]) < (shades[1] + shades[3]);
+          target.quad(
+            positions, tileRect(tileIndex), skies, blocksLit, shades,
+            face.n, faceTint, [emissive, wind], flipDiag
+          );
         }
       }
     }
@@ -256,7 +456,7 @@ function waterCornerHeight(world, wx, wy, wz, fluidId) {
  * along the edge they have in common, and each body draws one surface at its
  * own top, which is what keeps a stack from being seen through.
  */
-function appendWaterFaces(builder, world, x, y, z, wx, wz, id) {
+function appendWaterFaces(builder, world, x, y, z, wx, wz, id, tint = WHITE_TINT) {
   const rect = tileRect(BLOCKS[id].tileSide);
   const buried = waterBuriedAbove(id, world.getBlock(wx, y + 1, wz));
 
@@ -332,7 +532,8 @@ function appendWaterFaces(builder, world, x, y, z, wx, wz, id) {
       ];
     }
 
-    builder.quad(positions, rect, sky, blockLight, shades);
+    const lavaGlow = isLava(id) ? [0.92, 0] : NO_EXTRA;
+    builder.quad(positions, rect, sky, blockLight, shades, face.n, tint, lavaGlow);
   }
 }
 
@@ -370,8 +571,9 @@ function appendTorch(builder, world, x, y, z, wx, wz) {
       }
     }
   }
-  builder.quad(planeA, rect, sky, blockLight, shades);
-  builder.quad(planeB, rect, sky, blockLight, shades);
+  const torchExtra = [[0.1, 0], [0.1, 0], [0.95, 0], [0.95, 0]];
+  builder.quad(planeA, rect, sky, blockLight, shades, DEFAULT_NORMAL, WHITE_TINT, torchExtra);
+  builder.quad(planeB, rect, sky, blockLight, shades, DEFAULT_NORMAL, WHITE_TINT, torchExtra);
 }
 
 /**
@@ -398,8 +600,9 @@ function appendCropQuads(builder, world, x, y, z, wx, wz, block) {
     [x + 0.82, y + 1, z + 0.82],
     [x + 0.18, y + 1, z + 0.18]
   ];
-  builder.quad(planeA, rect, sky, blockLight, shades);
-  builder.quad(planeB, rect, sky, blockLight, shades);
+  const cropExtra = [[0, 0], [0, 0], [0, 0.85], [0, 0.85]];
+  builder.quad(planeA, rect, sky, blockLight, shades, DEFAULT_NORMAL, WHITE_TINT, cropExtra);
+  builder.quad(planeB, rect, sky, blockLight, shades, DEFAULT_NORMAL, WHITE_TINT, cropExtra);
 }
 
 /**
@@ -697,6 +900,9 @@ function commitChunkMesh(chunk, builder, material, name) {
   geometry.setAttribute('aSky', new THREE.Float32BufferAttribute(builder.skyLight, 1));
   geometry.setAttribute('aBlock', new THREE.Float32BufferAttribute(builder.blockLight, 1));
   geometry.setAttribute('aShade', new THREE.Float32BufferAttribute(builder.shade, 1));
+  geometry.setAttribute('aNormal', new THREE.Float32BufferAttribute(builder.normals, 3));
+  geometry.setAttribute('aTint', new THREE.Float32BufferAttribute(builder.tints, 3));
+  geometry.setAttribute('aExtra', new THREE.Float32BufferAttribute(builder.extras, 2));
   geometry.setIndex(builder.indices);
   geometry.computeBoundingSphere();
 

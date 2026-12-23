@@ -45,9 +45,9 @@ import { buildJournalBody, journalTitle } from './journal.js';
 import { PAD_BUTTON, closeMenuFromKey, gamepadState, overlayEl, startFromOverlay } from './input.js';
 import { createNav, isTextField, navDevice, onNavDevice } from './menu-nav.js';
 import {
-  autoJump, cameraAssist, coopName, coordsShown, fpsShown, lockOnAssist, setAutoJump, setCameraAssist,
-  setCoopName, setCoordsShown, setFpsShown, setLockOnAssist,
-  setStoryApiKey, setStoryEndpoint, setStoryModel, setStoryProvider,
+  autoJump, cameraAssist, coopName, coordsShown, enhancedGraphics, fpsShown, lockOnAssist,
+  setAutoJump, setCameraAssist, setCoopName, setCoordsShown, setFpsShown, setGraphicsQuality,
+  setLockOnAssist, setStoryApiKey, setStoryEndpoint, setStoryModel, setStoryProvider,
   storyApiKey, storyConfigured, storyEndpoint, storyModel, storyProvider
 } from './settings.js';
 import { formatSavedAt } from './save.js';
@@ -75,6 +75,7 @@ const waypointLabelInput = document.getElementById('waypoint-label');
 const waypointSaveButton = document.getElementById('waypoint-save');
 const difficultyToggle = document.getElementById('difficulty-toggle');
 const difficultyNote = document.getElementById('difficulty-note');
+const graphicsToggle = document.getElementById('graphics-toggle');
 const fpsToggle = document.getElementById('fps-toggle');
 const coordsToggle = document.getElementById('coords-toggle');
 const cameraAssistToggle = document.getElementById('camera-assist-toggle');
@@ -734,6 +735,22 @@ onWorldDifficultyChanged(() => paintDifficultyToggle());
 paintDifficultyToggle();
 
 /* ---------- Display settings ---------- */
+
+function paintGraphicsToggle() {
+  if (!graphicsToggle) return;
+  const high = enhancedGraphics();
+  graphicsToggle.setAttribute('aria-pressed', high ? 'true' : 'false');
+  graphicsToggle.textContent = high ? 'High' : 'Classic';
+}
+
+if (graphicsToggle) {
+  graphicsToggle.addEventListener('click', () => {
+    if (!freshPick(graphicsToggle)) return;
+    setGraphicsQuality(enhancedGraphics() ? 'classic' : 'high');
+    paintGraphicsToggle();
+  });
+  paintGraphicsToggle();
+}
 
 function paintFpsToggle() {
   const on = fpsShown();

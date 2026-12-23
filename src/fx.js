@@ -476,3 +476,166 @@ export function updateAudio(dt, player) {
   audioLastInWater = player.inWater;
   audioLastPosition.copy(player.pos);
 }
+
+/* ---------- Ambient biome & time-of-day atmosphere motes ---------- */
+
+const AMBIENT_POOL_SIZE = 56;
+const ambientGeometry = new THREE.BoxGeometry(0.025, 0.025, 0.025);
+const ambientPool = [];
+let ambientSpawnTimer = 0.2;
+let ambientClock = 0;
+
+for (let i = 0; i < AMBIENT_POOL_SIZE; i++) {
+  const material = new THREE.MeshBasicMaterial({
+    color: 0xffe49e,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const mesh = new THREE.Mesh(ambientGeometry, material);
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  ambientPool.push({
+    mesh,
+    material,
+    active: false,
+    life: 0,
+    maxLife: 1,
+    phase: 0,
+    baseOpacity: 0.7,
+    kind: 'pollen',
+    vel: new THREE.Vector3()
+  });
+}
+
+function spawnAmbientMote(state) {
+  let slot = null;
+  for (const candidate of ambientPool) {
+    if (!candidate.active) { slot = candidate; break; }
+  }
+  if (!slot) return;
+
+  const pos = state.pos;
+  const lightLevel = state.daylight;
+  const biome = state.biome;
+  const underground = state.underground;
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 3.5 + Math.random() * 14.5;
+  const x = pos.x + Math.cos(angle) * radius;
+  const z = pos.z + Math.sin(angle) * radius;
+  const y = pos.y + (Math.random() - 0.35) * 6.5;
+
+  let kind = 'pollen';
+  let color = 0xffe8a0;
+  let scale = 0.65 + Math.random() * 0.45;
+  let baseOpacity = 0.36;
+  let life = 3.2 + Math.random() * 2.8;
+  let vx = (Math.random() - 0.5) * 0.35;
+  let vy = 0.05 + Math.random() * 0.14;
+  let vz = (Math.random() - 0.5) * 0.35;
+
+  if (underground) {
+    if (pos.y < 20) {
+      kind = 'ember';
+      color = Math.random() < 0.5 ? 0xff9438 : 0xffd068;
+      scale = 0.75 + Math.random() * 0.5;
+      baseOpacity = 0.68;
+      vy = 0.32 + Math.random() * 0.35;
+      life = 2.0 + Math.random() * 1.8;
+    } else {
+      // Keep mid-depth caves clean (no blue spores that could be mistaken for essence).
+      return;
+    }
+  } else if (biome === 'snowy_mountain') {
+    kind = 'snow';
+    color = 0xf2f7ff;
+    scale = 1.1 + Math.random() * 0.7;
+    baseOpacity = 0.72;
+    vx = 0.45 + Math.random() * 0.35;
+    vy = -(0.65 + Math.random() * 0.55);
+    vz = (Math.random() - 0.5) * 0.3;
+    life = 3.6 + Math.random() * 2.2;
+  } else if (lightLevel < 0.45 && biome !== 'desert' && biome !== 'ocean') {
+    // Warm golden fireflies only — small and clearly distinct from cyan essence bubbles.
+    kind = 'firefly';
+    color = Math.random() < 0.5 ? 0xffe066 : 0xffcb4d;
+    scale = 0.7 + Math.random() * 0.45;
+    baseOpacity = 0.72;
+    vx = (Math.random() - 0.5) * 0.45;
+    vy = (Math.random() - 0.35) * 0.18;
+    vz = (Math.random() - 0.5) * 0.45;
+    life = 3.5 + Math.random() * 3.2;
+  } else if (biome === 'desert') {
+    kind = 'dust';
+    color = 0xf2d99b;
+    scale = 0.65 + Math.random() * 0.45;
+    baseOpacity = 0.3;
+    vx = 0.7 + Math.random() * 0.5;
+    vy = 0.04 + Math.random() * 0.1;
+  }
+
+  slot.active = true;
+  slot.kind = kind;
+  slot.life = life;
+  slot.maxLife = life;
+  slot.phase = Math.random() * Math.PI * 2;
+  slot.baseOpacity = baseOpacity;
+  slot.vel.set(vx, vy, vz);
+  slot.material.color.setHex(color);
+  slot.material.opacity = 0;
+  slot.mesh.position.set(x, y, z);
+  slot.mesh.scale.setScalar(scale);
+  slot.mesh.visible = true;
+}
+
+/**
+ * Drifting biome and time-of-day atmosphere motes: sunlit pollen by day,
+ * pulsing fireflies at twilight/night, snow flurries on peaks, spores and
+ * embers underground. Completely suppressed in Classic graphics mode.
+ */
+export function updateAmbientAtmosphere(dt, state) {
+  if (dt <= 0) return;
+  if (!state || !state.enhanced) {
+    for (const mote of ambientPool) {
+      if (mote.active) {
+        mote.active = false;
+        mote.mesh.visible = false;
+      }
+    }
+    return;
+  }
+
+  ambientClock += dt;
+  const interval = state.biome === 'snowy_mountain' ? 0.065 : (state.daylight < 0.45 ? 0.095 : 0.14);
+  ambientSpawnTimer -= dt;
+  if (ambientSpawnTimer <= 0) {
+    ambientSpawnTimer = interval * (0.7 + Math.random() * 0.6);
+    spawnAmbientMote(state);
+  }
+
+  for (const mote of ambientPool) {
+    if (!mote.active) continue;
+    mote.life -= dt;
+    if (mote.life <= 0) {
+      mote.active = false;
+      mote.mesh.visible = false;
+      continue;
+    }
+    const progress = 1 - mote.life / mote.maxLife;
+    const envelope = Math.sin(progress * Math.PI);
+    const swayX = Math.sin(ambientClock * 1.9 + mote.phase) * (mote.kind === 'firefly' ? 0.42 : 0.18);
+    const swayY = Math.cos(ambientClock * 2.4 + mote.phase) * (mote.kind === 'firefly' ? 0.24 : 0.08);
+    const swayZ = Math.cos(ambientClock * 1.6 + mote.phase) * (mote.kind === 'firefly' ? 0.42 : 0.18);
+
+    mote.mesh.position.x += (mote.vel.x + swayX) * dt;
+    mote.mesh.position.y += (mote.vel.y + swayY) * dt;
+    mote.mesh.position.z += (mote.vel.z + swayZ) * dt;
+
+    const pulse = mote.kind === 'firefly'
+      ? (0.4 + 0.6 * (0.5 + 0.5 * Math.sin(ambientClock * 5.2 + mote.phase * 3)))
+      : 1;
+    mote.material.opacity = mote.baseOpacity * envelope * pulse;
+  }
+}

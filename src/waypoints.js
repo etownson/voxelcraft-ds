@@ -26,7 +26,7 @@
  */
 
 import { beaconSites, beaconsActivatedCount, nextBeacon, spawnPoint } from './beacons.js';
-import { WORLD_SEED } from './config.js';
+import { BEACON_COLORS, WORLD_SEED } from './config.js';
 import { registerWorldKey, worldKey } from './worlds.js';
 
 /** Each world keeps its own list: the default world under this key, the rest under `:<id>`. */
@@ -141,7 +141,9 @@ export function deleteWaypoint(id) {
 }
 
 function beaconTarget(site, label) {
-  return { label, x: site.x + 0.5, y: site.y + 1.5, z: site.z + 0.5 };
+  const hex = BEACON_COLORS[site.index];
+  const color = hex != null ? '#' + hex.toString(16).padStart(6, '0') : '#f4d06f';
+  return { label, x: site.x + 0.5, y: site.y + 1.5, z: site.z + 0.5, color };
 }
 
 function resolve(key) {
@@ -166,7 +168,7 @@ function resolve(key) {
     const p = findPlayer(match[1]);
     if (!p || !p.heard) return null;
     // Aim at their chest, not their feet, so walking up to them reads as level.
-    return { label: p.name + (p.dead ? ' · down' : ''), x: p.x, y: p.y + 1, z: p.z };
+    return { label: p.name + (p.dead ? ' · down' : ''), x: p.x, y: p.y + 1, z: p.z, color: '#7fe3ef' };
   }
   return null;
 }

@@ -28,7 +28,7 @@ import { mobDamageFactor, mobHealthFactor } from './difficulty.js';
 import { spawnBurstParticles, triggerExplosionPunch } from './fx.js';
 import { createCanvas } from './icons.js';
 import { chunkRandom, hashString, mulberry32 } from './noise.js';
-import { scene } from './render.js';
+import { createContactShadow, scene } from './render.js';
 import { daylight, isNight } from './sky.js';
 import { sampleColumn } from './worldgen.js';
 
@@ -93,6 +93,22 @@ function nearestWalker(x, y, z) {
    knockX, knockZ)` is handed the hit instead, and the picture only flinches. */
 let mobAuthority = null;
 export function setMobAuthority(report) { mobAuthority = report; }
+
+/* Whether the host's mobs carry enhanced visual touches (contact shadows,
+   subtle cave dimming and glowing nocturnal eyes). Toggled live with Settings -> Graphics. */
+let mobVisualsEnhanced = true;
+export function setMobVisualsEnhanced(on) {
+  mobVisualsEnhanced = !!on;
+  if (!mobVisualsEnhanced) {
+    for (const mob of mobs) {
+      for (const material of mob.materials) {
+        if (material.color && material.map) material.color.setRGB(1, 1, 1);
+      }
+      if (mob.eyeMaterial) mob.eyeMaterial.opacity = 0;
+      if (mob.shadow) mob.shadow.visible = false;
+    }
+  }
+}
 
 /* Whether this browser rolls herds onto freshly meshed ground. A guest does
    not: its animals are the host's. */
@@ -706,10 +722,35 @@ export function createMobModel(type, sheared = false) {
 
   for (const leg of legs) group.add(leg);
 
+  // Subtle unlit eye glints on nocturnal hostiles so threats read cleanly in shadow.
+  let eyeMaterial = null;
+  if (head && (type === 'spider' || type === 'zombie' || type === 'creeper' || type === 'skeleton')) {
+    const eyeHex = type === 'spider' ? 0xff3b3b : (type === 'skeleton' ? 0x9cd8f5 : 0xdbf08a);
+    eyeMaterial = new THREE.MeshBasicMaterial({
+      color: eyeHex, transparent: true, opacity: 0.9, fog: true
+    });
+    const eyeGeom = new THREE.PlaneGeometry(0.085, 0.055);
+    const zFront = type === 'spider' ? 0.226 : 0.256;
+    const eyeY = type === 'spider' ? 0.04 : 0.02;
+    const eyeSpan = type === 'spider' ? 0.11 : 0.1;
+    const eyeL = new THREE.Mesh(eyeGeom, eyeMaterial);
+    const eyeR = new THREE.Mesh(eyeGeom, eyeMaterial);
+    eyeL.position.set(-eyeSpan, eyeY, zFront);
+    eyeR.position.set(eyeSpan, eyeY, zFront);
+    head.add(eyeL, eyeR);
+  }
+
+  // Soft contact shadow grounding the mob on terrain.
+  const shadowRadius = (type === 'cow' || type === 'sheep' || type === 'spider')
+    ? 0.62 : (type === 'pig' ? 0.5 : (type === 'chicken' ? 0.28 : 0.42));
+  const shadow = createContactShadow(shadowRadius);
+  group.add(shadow);
+
   const materials = new Set();
   group.traverse((object) => {
     if (!object.isMesh) return;
     const material = object.material;
+    if (material === shadow.material || material === eyeMaterial) return;
     if (Array.isArray(material)) {
       for (const entry of material) materials.add(entry);
     } else {
@@ -723,6 +764,8 @@ export function createMobModel(type, sheared = false) {
     head,
     headBaseY: head ? head.position.y : 0,
     materials: [...materials],
+    shadow,
+    eyeMaterial,
     extraMeshes
   };
 }
@@ -816,7 +859,9 @@ export function spawnMob(type, x, y, z, options = {}) {
     legs: model.legs,
     head: model.head,
     headBaseY: model.headBaseY,
-    materials: model.materials
+    materials: model.materials,
+    shadow: model.shadow,
+    eyeMaterial: model.eyeMaterial,
   };
 
   mob.group.position.copy(mob.pos);
@@ -830,6 +875,7 @@ function removeMob(mob, index = mobs.indexOf(mob)) {
   if (index < 0) return;
   scene.remove(mob.group);
   for (const material of mob.materials) material.dispose();
+  if (mob.eyeMaterial) mob.eyeMaterial.dispose();
   mobs.splice(index, 1);
 }
 
@@ -1913,11 +1959,14 @@ export function refitMobModel(mob) {
   const model = createMobModel(mob.type, mob.sheared);
   scene.remove(mob.group);
   for (const material of mob.materials) material.dispose();
+  if (mob.eyeMaterial) mob.eyeMaterial.dispose();
   mob.group = model.group;
   mob.legs = model.legs;
   mob.head = model.head;
   mob.headBaseY = model.headBaseY;
   mob.materials = model.materials;
+  mob.shadow = model.shadow;
+  mob.eyeMaterial = model.eyeMaterial;
   mob.group.position.copy(mob.pos);
   mob.group.rotation.y = mob.yaw;
   scene.add(mob.group);
@@ -1944,11 +1993,47 @@ function updateMobAnimation(mob, dt) {
   const fusing = mob.fuse >= 0;
   const pulse = fusing ? (Math.sin(performance.now() * 0.028) + 1) * 0.5 : 0;
 
+  // In High mode, gently dim mobs that are sheltered inside dark caves (leaving
+  // outdoor mobs at true 1,1,1 colour since Three.js sunLight/ambientLight already
+  // handle the day/night cycle). In Classic mode, leave mob colours completely untouched.
+  let colR = 1;
+  let colG = 1;
+  let colB = 1;
+  let localSky = 1;
+  if (mobVisualsEnhanced) {
+    const mx = Math.floor(mob.pos.x);
+    const my = Math.floor(mob.pos.y + 0.45);
+    const mz = Math.floor(mob.pos.z);
+    localSky = Math.max(world.getSkyLight(mx, my, mz), world.getSkyLight(mx, my + 1, mz)) / 15;
+    const localBlk = Math.max(world.getBlockLight(mx, my, mz), world.getBlockLight(mx, my + 1, mz)) / 15;
+    const shelter = Math.max(localSky, localBlk);
+    const shade = 0.45 + 0.55 * shelter;
+    const caveFire = clamp((1 - localSky) * localBlk, 0, 1);
+    colR = shade * (1 + caveFire * 0.12);
+    colG = shade * (1 + caveFire * 0.03);
+    colB = shade * (1 - caveFire * 0.08);
+  }
+
   for (const material of mob.materials) {
+    if (material.color && material.map) {
+      material.color.setRGB(colR, colG, colB);
+    }
     if (!material.emissive) continue;
     if (mob.hurtFlash > 0) material.emissive.setHex(0x6b1010);
     else if (fusing) material.emissive.setRGB(0.55 * pulse, 0.55 * pulse, 0.55 * pulse);
     else material.emissive.setHex(0x000000);
+  }
+
+  if (mob.eyeMaterial) {
+    if (!mobVisualsEnhanced) {
+      mob.eyeMaterial.opacity = 0;
+    } else {
+      const darkFactor = clamp(1 - localSky * daylight * 1.25, 0, 1);
+      mob.eyeMaterial.opacity = mob.type === 'spider' ? 0.55 + 0.45 * darkFactor : darkFactor * 0.85;
+    }
+  }
+  if (mob.shadow) {
+    mob.shadow.visible = mobVisualsEnhanced && mob.onGround && !mob.inWater;
   }
 
   const scale = fusing ? 1 + pulse * 0.1 : 1;

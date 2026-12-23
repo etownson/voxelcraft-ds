@@ -32,6 +32,8 @@ TILE_ORDER.push('lava', 'obsidian');
 TILE_ORDER.push('enchanting_top', 'enchanting_side');
 // TNT's three faces, last again.
 TILE_ORDER.push('tnt_top', 'tnt_side', 'tnt_bottom');
+// Purely visual surface flora, appended last so no existing tile index shifts.
+TILE_ORDER.push('wild_grass', 'wild_flower_gold', 'wild_flower_blue', 'wild_fern', 'desert_tuft');
 
 export const TILES = Object.create(null);
 TILE_ORDER.forEach((name, index) => { TILES[name] = index; });
@@ -62,39 +64,48 @@ function generateAtlas() {
   }
 
   function paintDirtBase(paint, rand) {
-    pixelNoise(paint, rand, [134, 96, 66], 9);
-    for (let i = 0; i < 14; i++) {
+    // Warm earthy loam with hue-shifted cooler umber shadows and sunlit ochre pebbles.
+    pixelNoise(paint, rand, [132, 92, 62], 8);
+    for (let i = 0; i < 16; i++) {
       const x = (rand() * 16) | 0;
       const y = (rand() * 16) | 0;
-      paint(x, y, vary(rand, [111, 77, 51], 7));
-      if (rand() < 0.5) paint(x + 1, y, vary(rand, [111, 77, 51], 7));
+      paint(x, y, vary(rand, [98, 66, 48], 6));
+      if (rand() < 0.55) paint(x + 1, y, vary(rand, [104, 70, 50], 6));
     }
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
       const x = (rand() * 15) | 0;
       const y = (rand() * 15) | 0;
-      paint(x, y, vary(rand, [151, 142, 126], 8));
-      if (rand() < 0.4) paint(x + 1, y + 1, vary(rand, [139, 130, 116], 6));
+      paint(x, y, vary(rand, [158, 128, 96], 7));
+      if (rand() < 0.45) paint(x + 1, y + 1, vary(rand, [138, 114, 92], 6));
     }
   }
 
   function paintStoneBase(paint, rand) {
-    pixelNoise(paint, rand, [128, 128, 128], 7);
-    for (let i = 0; i < 18; i++) {
-      const x = (rand() * 15) | 0;
-      const y = (rand() * 15) | 0;
-      const c = vary(rand, rand() < 0.5 ? [112, 112, 112] : [144, 144, 144], 5);
-      paint(x, y, c);
-      if (rand() < 0.55) paint(x + 1, y, c);
-      if (rand() < 0.35) paint(x, y + 1, c);
+    // Layered cool-slate geological strata with warm highlights and shadowed seams.
+    for (let y = 0; y < 16; y++) {
+      const band = ((y >> 2) % 2 === 0 ? 4 : -4) + (y % 4 === 0 ? 3 : 0);
+      for (let x = 0; x < 16; x++) {
+        paint(x, y, vary(rand, [122 + band, 126 + band, 134 + band], 5));
+      }
     }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 16; i++) {
+      const x = (rand() * 14) | 0;
+      const y = (rand() * 15) | 0;
+      const bright = rand() < 0.5;
+      const c = vary(rand, bright ? [146, 149, 152] : [102, 107, 118], 5);
+      paint(x, y, c);
+      paint(x + 1, y, c);
+      if (rand() < 0.4) paint(x + 2, y, c);
+    }
+    for (let i = 0; i < 4; i++) {
       let x = (rand() * 11) | 0;
-      let y = (rand() * 11) | 0;
+      let y = (rand() * 12) | 0;
       const len = 3 + ((rand() * 4) | 0);
       for (let s = 0; s < len; s++) {
-        paint(x, y, vary(rand, [100, 100, 100], 4));
-        if (rand() < 0.7) x++;
-        if (rand() < 0.7) y++;
+        paint(x, y, vary(rand, [88, 94, 108], 4));
+        if (y > 0) paint(x, y - 1, vary(rand, [142, 146, 150], 4));
+        if (rand() < 0.85) x++;
+        if (rand() < 0.45) y++;
       }
     }
   }
@@ -104,24 +115,26 @@ function generateAtlas() {
       for (let x = x0; x < x0 + w; x++) {
         if (x < 0 || x > 15 || y < 0 || y > 15) continue;
         if ((x === x0 || x === x0 + w - 1) && (y === y0 || y === y0 + h - 1)) continue;
-        let shade = 0;
-        if (y === y0) shade += 9;
-        if (x === x0) shade += 4;
-        if (y === y0 + h - 1) shade -= 12;
-        if (x === x0 + w - 1) shade -= 7;
-        paint(x, y, vary(rand, [131 + shade, 131 + shade, 131 + shade], 6));
+        let r = 128;
+        let g = 131;
+        let b = 138;
+        if (y === y0) { r += 16; g += 15; b += 11; }
+        if (x === x0) { r += 7; g += 7; b += 5; }
+        if (y === y0 + h - 1) { r -= 19; g -= 16; b -= 11; }
+        if (x === x0 + w - 1) { r -= 11; g -= 9; b -= 6; }
+        paint(x, y, vary(rand, [r, g, b], 5));
       }
     }
   }
 
   /** Stone casing shared by the lit and unlit furnace faces. */
   function paintCasingBase(paint, rand) {
-    pixelNoise(paint, rand, [124, 124, 126], 6);
+    pixelNoise(paint, rand, [118, 121, 128], 6);
     for (let i = 0; i < 14; i++) {
-      paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [100, 100, 102], 6));
+      paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [94, 98, 108], 6));
     }
     for (let i = 0; i < 16; i++) {
-      const shade = vary(rand, [84, 84, 86], 4);
+      const shade = vary(rand, [74, 78, 88], 4);
       paint(i, 0, shade);
       paint(i, 15, shade);
       paint(0, i, shade);
@@ -133,94 +146,127 @@ function generateAtlas() {
     for (let dy = 0; dy < size; dy++) {
       for (let dx = 0; dx < size; dx++) {
         if (dx === 0 && dy === size - 1 && rand() < 0.35) continue;
-        paint(cx + dx, cy + dy, vary(rand, colors[(rand() * colors.length) | 0], 8));
+        paint(cx + dx, cy + dy, vary(rand, colors[(rand() * colors.length) | 0], 7));
       }
     }
+    // Recessed dark shadow below the vein and bright facet catch-light on top-left.
+    if (cy + size < 16) paint(cx, cy + size, [82, 86, 98]);
     paint(cx, cy, colors[colors.length - 1]);
     paint(cx + size - 1, cy + size - 1, colors[0]);
   }
 
-  // The beacon's shell: a heavier cast than the furnace's, with bolts at the
-  // corners, shared by all four faces so the unlit and lit states read as the
-  // same machine wearing different light.
+  // The ancient-relic beacon shell: dark brushed gunmetal-slate alloy framed
+  // with inlaid antique-brass corner brackets and subtle circuit seams.
   function paintBeaconShell(paint, rand) {
-    pixelNoise(paint, rand, [104, 110, 122], 6);
-    for (let i = 0; i < 14; i++) {
-      paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [84, 90, 102], 6));
-    }
+    pixelNoise(paint, rand, [74, 84, 98], 5);
     for (let i = 0; i < 16; i++) {
-      const shade = vary(rand, [70, 76, 88], 4);
-      paint(i, 0, shade);
-      paint(i, 15, shade);
-      paint(0, i, shade);
-      paint(15, i, shade);
+      paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [58, 66, 80], 5));
     }
-    // Corner bolts: two pixels of bright cast metal at each quarter.
-    for (const [bx, by] of [[2, 2], [13, 2], [2, 13], [13, 13]]) {
-      paint(bx, by, vary(rand, [168, 176, 190], 8));
-      paint(bx + 1, by, vary(rand, [150, 158, 172], 8));
-      paint(bx, by + 1, vary(rand, [150, 158, 172], 8));
+    // Outer forged slate bevel + subtle brass inlay border.
+    for (let i = 0; i < 16; i++) {
+      const outer = vary(rand, [42, 48, 60], 4);
+      paint(i, 0, outer);
+      paint(i, 15, outer);
+      paint(0, i, outer);
+      paint(15, i, outer);
+    }
+    for (let i = 2; i < 14; i++) {
+      const brass = vary(rand, [166, 134, 74], 7);
+      const darkSeam = vary(rand, [48, 54, 68], 4);
+      paint(i, 1, darkSeam);
+      paint(i, 14, darkSeam);
+      paint(1, i, darkSeam);
+      paint(14, i, darkSeam);
+      if (i <= 4 || i >= 11) {
+        paint(i, 2, brass);
+        paint(i, 13, brass);
+        paint(2, i, brass);
+        paint(13, i, brass);
+      }
+    }
+    // Corner relic clasps in bright burnished brass.
+    for (const [bx, by] of [[2, 2], [12, 2], [2, 12], [12, 12]]) {
+      paint(bx, by, vary(rand, [218, 184, 108], 6));
+      paint(bx + 1, by, vary(rand, [186, 152, 82], 6));
+      paint(bx, by + 1, vary(rand, [186, 152, 82], 6));
+      paint(bx + 1, by + 1, vary(rand, [130, 102, 54], 5));
     }
   }
 
-  // The crystal socket in the middle of every face. `lit` is whether the
-  // machine is running: the socket holds the same glass either way, and only
-  // the glow inside it changes.
+  // The ancient crystal resonator in the heart of every beacon face.
   function paintBeaconSocket(paint, rand, lit) {
-    for (let y = 5; y < 12; y++) {
-      for (let x = 5; x < 12; x++) {
-        if (x === 5 || x === 11 || y === 5 || y === 11) {
-          paint(x, y, vary(rand, [58, 64, 76], 4));
+    for (let y = 5; y < 11; y++) {
+      for (let x = 5; x < 11; x++) {
+        if (x === 5 || x === 10 || y === 5 || y === 10) {
+          paint(x, y, vary(rand, lit ? [126, 168, 182] : [44, 52, 66], 5));
           continue;
         }
         if (lit) {
-          const glow = 0.55 + 0.45 * (1 - (Math.abs(x - 8) + Math.abs(y - 8)) / 6);
+          const dist = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+          const glow = clamp(1 - dist / 4.2, 0.25, 1);
           paint(x, y, vary(rand, [
-            60 + Math.round(90 * glow),
-            170 + Math.round(80 * glow),
-            190 + Math.round(60 * glow)
-          ], 9));
+            Math.round(96 + 150 * glow),
+            Math.round(212 + 42 * glow),
+            Math.round(226 + 29 * glow)
+          ], 7));
         } else {
-          paint(x, y, vary(rand, [40, 58, 66], 5));
+          paint(x, y, vary(rand, [34, 58, 70], 6));
         }
       }
     }
+    // Four cardinal energy conduits radiating from the resonator socket.
+    for (const step of [2, 3, 4, 11, 12, 13]) {
+      const conduit = lit
+        ? vary(rand, [120, 232, 246], 8)
+        : vary(rand, [46, 72, 84], 5);
+      paint(7, step, conduit);
+      paint(8, step, conduit);
+      paint(step, 7, conduit);
+      paint(step, 8, conduit);
+    }
     if (lit) {
-      // The hot centre, and a filament of pixels reaching up into the casing.
-      paint(8, 8, vary(rand, [226, 250, 255], 8));
-      for (let y = 2; y < 5; y++) paint(8, y, vary(rand, [96, 190, 208], 10));
-      for (let y = 12; y < 15; y++) paint(8, y, vary(rand, [96, 190, 208], 10));
+      paint(7, 7, [242, 254, 255]);
+      paint(8, 7, [232, 252, 255]);
+      paint(7, 8, [232, 252, 255]);
+      paint(8, 8, [210, 248, 255]);
     } else {
-      paint(8, 8, vary(rand, [66, 92, 102], 6));
+      paint(7, 7, vary(rand, [74, 116, 130], 6));
+      paint(8, 8, vary(rand, [52, 84, 96], 6));
     }
   }
 
   const painters = {
     grass_top(paint, rand) {
-      pixelNoise(paint, rand, [92, 155, 58], 11);
-      for (let i = 0; i < 30; i++) {
-        paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [118, 186, 80], 9));
+      // Painterly turf base calibrated to pair cleanly with biome vertex tinting.
+      pixelNoise(paint, rand, [104, 160, 68], 8);
+      for (let i = 0; i < 24; i++) {
+        const x = (rand() * 16) | 0;
+        const y = (rand() * 16) | 0;
+        paint(x, y, vary(rand, [80, 132, 56], 7));
       }
-      for (let i = 0; i < 18; i++) {
-        paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [70, 122, 44], 8));
-      }
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < 16; i++) {
         const x = (rand() * 16) | 0;
         const y = (rand() * 13) | 0;
         const len = 2 + ((rand() * 3) | 0);
-        for (let s = 0; s < len; s++) paint(x, y + s, vary(rand, [108, 176, 72], 7));
+        for (let s = 0; s < len; s++) {
+          const tip = s === 0;
+          paint(x, y + s, vary(rand, tip ? [136, 194, 88] : [114, 174, 74], 7));
+        }
       }
     },
 
     grass_side(paint, rand) {
       paintDirtBase(paint, rand);
       for (let x = 0; x < 16; x++) {
-        const depth = 3 + (rand() < 0.4 ? 1 : 0) + (rand() < 0.2 ? 1 : 0);
+        const depth = 3 + (rand() < 0.45 ? 1 : 0) + (rand() < 0.2 ? 1 : 0);
         for (let y = 0; y < depth; y++) {
-          paint(x, y, vary(rand, [87, 148, 55], 10));
+          const base = y === 0 ? [122, 180, 78] : [96, 152, 62];
+          paint(x, y, vary(rand, base, 8));
         }
-        if (rand() < 0.5) paint(x, depth, vary(rand, [75, 130, 47], 8));
-        if (rand() < 0.14 && depth < 6) paint(x, depth + 1, vary(rand, [66, 116, 42], 6));
+        // Subtle shadowed overhang beneath the grass lip.
+        if (depth < 15) paint(x, depth, vary(rand, [76, 56, 40], 6));
+        if (rand() < 0.45) paint(x, depth, vary(rand, [74, 126, 52], 7));
+        if (rand() < 0.16 && depth < 6) paint(x, depth + 1, vary(rand, [64, 110, 48], 6));
       }
     },
 
@@ -233,7 +279,7 @@ function generateAtlas() {
     },
 
     cobblestone(paint, rand) {
-      pixelNoise(paint, rand, [76, 76, 76], 5);
+      pixelNoise(paint, rand, [64, 68, 78], 5);
       paintStoneBlob(paint, rand, 1, 1, 6, 5);
       paintStoneBlob(paint, rand, 8, 1, 7, 5);
       paintStoneBlob(paint, rand, 1, 7, 4, 4);
@@ -241,6 +287,10 @@ function generateAtlas() {
       paintStoneBlob(paint, rand, 12, 7, 3, 4);
       paintStoneBlob(paint, rand, 1, 12, 7, 3);
       paintStoneBlob(paint, rand, 9, 12, 6, 3);
+      // A few weathered warm-ochre mineral flecks so walls feel hand-dressed.
+      for (let i = 0; i < 6; i++) {
+        paint((rand() * 14 + 1) | 0, (rand() * 14 + 1) | 0, vary(rand, [118, 124, 110], 7));
+      }
     },
 
     coal_ore(paint, rand) {
@@ -270,49 +320,58 @@ function generateAtlas() {
     },
 
     sand(paint, rand) {
-      pixelNoise(paint, rand, [222, 208, 150], 8);
-      for (let i = 0; i < 22; i++) {
-        paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [199, 183, 124], 6));
+      // Sun-warmed dune ripples with soft golden crests and ochre troughs.
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const wave = Math.sin((y * 0.78 + Math.sin(x * 0.4) * 1.1));
+          const r = Math.round(224 + wave * 12);
+          const g = Math.round(202 + wave * 11);
+          const b = Math.round(142 + wave * 9);
+          paint(x, y, vary(rand, [r, g, b], 5));
+        }
       }
-      for (let i = 0; i < 12; i++) {
-        paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [238, 228, 178], 5));
+      for (let i = 0; i < 16; i++) {
+        paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [242, 228, 178], 5));
       }
     },
 
     water(paint, rand) {
-      pixelNoise(paint, rand, [58, 112, 190], 6);
-      for (const row of [3, 8, 13]) {
+      // Luminous turquoise-cerulean base that pairs with Fresnel sky reflection.
+      pixelNoise(paint, rand, [44, 122, 184], 6);
+      for (const row of [2, 7, 12]) {
         for (let x = 0; x < 16; x++) {
-          if (rand() < 0.72) paint(x, row, vary(rand, [88, 148, 222], 7));
+          if (rand() < 0.76) paint(x, row, vary(rand, [76, 162, 214], 7));
+          if (rand() < 0.32 && row + 1 < 16) paint(x, row + 1, vary(rand, [96, 184, 228], 6));
         }
       }
-      for (let i = 0; i < 10; i++) {
-        paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [44, 92, 166], 6));
+      for (let i = 0; i < 12; i++) {
+        paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [30, 96, 158], 6));
       }
     },
 
     log_side(paint, rand) {
-      pixelNoise(paint, rand, [102, 72, 42], 7);
-      for (let i = 0; i < 12; i++) {
+      // Richer grooved bark with cool shadowed fissures and warm sunlit ridges.
+      pixelNoise(paint, rand, [96, 68, 42], 6);
+      for (let i = 0; i < 14; i++) {
         const x = (rand() * 16) | 0;
-        const y0 = (rand() * 10) | 0;
-        const tone = vary(rand, [81, 56, 32], 5);
+        const y0 = (rand() * 8) | 0;
+        const tone = vary(rand, [68, 46, 30], 5);
         for (let y = y0; y < 16; y++) {
-          if (rand() < 0.8) paint(x, y, tone);
+          if (rand() < 0.82) paint(x, y, tone);
         }
       }
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 10; i++) {
         const x = (rand() * 16) | 0;
-        const y0 = (rand() * 12) | 0;
-        const tone = vary(rand, [120, 88, 54], 6);
+        const y0 = (rand() * 10) | 0;
+        const tone = vary(rand, [126, 92, 56], 6);
         for (let y = y0; y < 16; y++) {
-          if (rand() < 0.55) paint(x, y, tone);
+          if (rand() < 0.6) paint(x, y, tone);
         }
       }
       for (let i = 0; i < 4; i++) {
         const y = (rand() * 16) | 0;
         for (let x = 0; x < 16; x++) {
-          if (rand() < 0.18) paint(x, y, vary(rand, [74, 50, 28], 4));
+          if (rand() < 0.22) paint(x, y, vary(rand, [60, 40, 26], 4));
         }
       }
     },
@@ -336,39 +395,53 @@ function generateAtlas() {
     },
 
     planks(paint, rand) {
+      // Warm golden-oak boards with crisp upper bevels, cool shadowed seams and pegs.
       for (let y = 0; y < 16; y++) {
         const board = y >> 2;
-        const boardTone = [4, -4, 2, -7][board];
+        const boardTone = [6, -5, 3, -8][board];
+        const edgeLift = (y % 4 === 0) ? 10 : 0;
         for (let x = 0; x < 16; x++) {
-          paint(x, y, vary(rand, [176 + boardTone, 138 + boardTone, 86 + boardTone], 6));
+          paint(x, y, vary(rand, [
+            174 + boardTone + edgeLift,
+            134 + boardTone + edgeLift * 0.85,
+            82 + boardTone + edgeLift * 0.55
+          ], 5));
         }
       }
       for (const y of [3, 7, 11, 15]) {
         for (let x = 0; x < 16; x++) {
-          paint(x, y, vary(rand, [124, 94, 56], 5));
+          paint(x, y, vary(rand, [106, 76, 46], 4));
         }
       }
-      for (let i = 0; i < 14; i++) {
-        const x = (rand() * 16) | 0;
-        const y = (rand() * 16) | 0;
-        if (y % 4 === 3) continue;
-        paint(x, y, vary(rand, [158, 122, 74], 5));
+      // Staggered vertical board joints and carpenter pegs.
+      for (const [bx, row] of [[6, 0], [13, 1], [3, 2], [10, 3]]) {
+        for (let dy = 0; dy < 3; dy++) {
+          paint(bx, row * 4 + dy, vary(rand, [112, 82, 50], 4));
+        }
+        paint((bx + 1) & 15, row * 4 + 1, vary(rand, [122, 92, 56], 4));
       }
     },
 
     leaves(paint, rand) {
-      const palette = [[48, 100, 34], [60, 118, 42], [74, 136, 52], [86, 150, 60]];
-      for (let y = 0; y < 16; y++) {
-        for (let x = 0; x < 16; x++) {
-          if (rand() < 0.84) {
-            paint(x, y, vary(rand, palette[(rand() * palette.length) | 0], 8));
-          }
-        }
+      // Painterly leaf frond clusters with cool-shadowed undersides and sunlit tips.
+      const dark = [46, 98, 44];
+      const mid = [68, 130, 52];
+      const lit = [98, 164, 68];
+      const hi = [122, 188, 84];
+      for (let i = 0; i < 42; i++) {
+        const cx = (rand() * 16) | 0;
+        const cy = (rand() * 16) | 0;
+        const tone = i < 14 ? dark : (i < 30 ? mid : (i < 38 ? lit : hi));
+        paint(cx, cy, vary(rand, tone, 7));
+        paint((cx + 1) & 15, cy, vary(rand, tone, 7));
+        paint(cx, (cy + 1) & 15, vary(rand, dark, 6));
+        if (rand() < 0.5) paint((cx + 1) & 15, (cy + 1) & 15, vary(rand, mid, 6));
       }
-      for (let i = 0; i < 14; i++) {
-        const x = (rand() * 16) | 0;
-        const y = (rand() * 16) | 0;
-        paint(x, y, vary(rand, [40, 84, 30], 5));
+      // Leave crisp dappled sky gaps so canopies breathe against sunlight.
+      for (let i = 0; i < 18; i++) {
+        const gx = (rand() * 16) | 0;
+        const gy = (rand() * 16) | 0;
+        paint(gx, gy, [0, 0, 0], 0);
       }
     },
 
@@ -892,22 +965,23 @@ function generateAtlas() {
     }
   };
 
-  // Lava is a molten orange churned with brighter yellow seams and a few dark
-  // crusts, painted at full alpha: it is drawn with the opaque terrain, not the
-  // water's glass, because nothing is ever seen through it.
+  // Lava: glowing incandescent gold-orange veins coursing around cooled basalt crusts.
   painters.lava = (paint, rand) => {
-    pixelNoise(paint, rand, [214, 92, 20], 10);
-    for (let i = 0; i < 5; i++) {
+    pixelNoise(paint, rand, [224, 96, 18], 10);
+    for (let i = 0; i < 6; i++) {
       let x = (rand() * 16) | 0;
       let y = (rand() * 16) | 0;
-      for (let step = 0; step < 9; step++) {
-        paint(x, y, vary(rand, [252, 180, 48], 10));
+      for (let step = 0; step < 10; step++) {
+        paint(x, y, vary(rand, step % 3 === 0 ? [255, 224, 108] : [254, 174, 42], 8));
         x = (x + ((rand() * 3) | 0) - 1 + 16) % 16;
         y = (y + ((rand() * 3) | 0) - 1 + 16) % 16;
       }
     }
-    for (let i = 0; i < 9; i++) {
-      paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, [150, 46, 12], 8));
+    for (let i = 0; i < 8; i++) {
+      const cx = (rand() * 15) | 0;
+      const cy = (rand() * 15) | 0;
+      paint(cx, cy, vary(rand, [118, 34, 14], 8));
+      if (rand() < 0.65) paint(cx + 1, cy, vary(rand, [138, 42, 16], 8));
     }
   };
 
@@ -986,6 +1060,78 @@ function generateAtlas() {
   };
   painters.tnt_bottom = (paint, rand) => {
     pixelNoise(paint, rand, [TNT_RED[0] - 30, TNT_RED[1] - 8, TNT_RED[2]], 8);
+  };
+
+  // Purely visual meadow tufts, wildflowers, woodland ferns and desert sage.
+  painters.wild_grass = (paint, rand) => {
+    const base = [64, 118, 46];
+    const mid = [88, 148, 58];
+    const tip = [116, 176, 74];
+    const blades = [
+      [2, 7, -1], [5, 10, -1], [7, 12, 0], [10, 11, 1], [13, 8, 1], [4, 6, 0], [11, 7, 0]
+    ];
+    for (const [bx, h, lean] of blades) {
+      for (let i = 0; i < h; i++) {
+        const y = 15 - i;
+        const x = clamp(bx + (i >= h - 3 ? lean : 0), 0, 15);
+        const col = i < 2 ? base : (i >= h - 2 ? tip : mid);
+        paint(x, y, vary(rand, col, 7));
+      }
+    }
+  };
+
+  painters.wild_flower_gold = (paint, rand) => {
+    painters.wild_grass(paint, rand);
+    for (const [fx, fy] of [[5, 5], [10, 4], [8, 7]]) {
+      paint(fx, fy, vary(rand, [255, 224, 96], 8));
+      paint(fx - 1, fy, vary(rand, [246, 186, 62], 8));
+      paint(fx + 1, fy, vary(rand, [246, 186, 62], 8));
+      paint(fx, fy - 1, vary(rand, [255, 236, 134], 8));
+      paint(fx, fy + 1, vary(rand, [232, 162, 48], 8));
+    }
+  };
+
+  painters.wild_flower_blue = (paint, rand) => {
+    painters.wild_grass(paint, rand);
+    for (const [fx, fy] of [[4, 6], [11, 5], [7, 4]]) {
+      paint(fx, fy, vary(rand, [214, 248, 255], 6));
+      paint(fx - 1, fy, vary(rand, [104, 198, 238], 8));
+      paint(fx + 1, fy, vary(rand, [118, 178, 246], 8));
+      paint(fx, fy - 1, vary(rand, [146, 224, 252], 8));
+      paint(fx, fy + 1, vary(rand, [88, 154, 224], 8));
+    }
+  };
+
+  painters.wild_fern = (paint, rand) => {
+    const stem = [54, 114, 46];
+    const frond = [84, 154, 62];
+    const hi = [116, 186, 80];
+    for (let y = 5; y < 16; y++) {
+      paint(7, y, vary(rand, stem, 6));
+      paint(8, y, vary(rand, stem, 6));
+    }
+    const spans = [[5, 2], [7, 4], [9, 6], [11, 5], [13, 3]];
+    for (const [y, w] of spans) {
+      for (let d = 1; d <= w; d++) {
+        const c = d >= w - 1 ? hi : frond;
+        paint(7 - d, y + (d > 3 ? 1 : 0), vary(rand, c, 8));
+        paint(8 + d, y + (d > 3 ? 1 : 0), vary(rand, c, 8));
+      }
+    }
+  };
+
+  painters.desert_tuft = (paint, rand) => {
+    const stem = [148, 116, 68];
+    const dry = [184, 152, 92];
+    const tip = [208, 182, 118];
+    const twigs = [[3, 6, -1], [6, 9, -1], [8, 10, 0], [10, 8, 1], [13, 5, 1]];
+    for (const [bx, h, lean] of twigs) {
+      for (let i = 0; i < h; i++) {
+        const y = 15 - i;
+        const x = clamp(bx + (i > 2 ? lean : 0) + (i > 6 ? lean : 0), 0, 15);
+        paint(x, y, vary(rand, i < 2 ? stem : (i >= h - 2 ? tip : dry), 8));
+      }
+    }
   };
 
   for (const name of TILE_ORDER) {

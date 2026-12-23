@@ -533,15 +533,16 @@ the player.
 All block textures are generated at runtime — no external image files. Each texture is a
 16×16 pixel canvas drawn pixel-by-pixel and combined into a single 16×16-tile atlas with
 UVs mapped per face, sampled with `NearestFilter` so it stays crisp and pixelated.
-Per-pixel speckle uses a seeded random so textures are identical between runs. Each block
-has a distinct hand-drawn-looking pattern (grass with fringe, stone cracks, cobblestone
-mosaic, ore blobs and flecks, bark striations and rings, plank boards, layered leaves,
-ripple water), plus dedicated tiles for the furnace faces, chest faces, door leaves, bed
-pieces, ladder rungs, crack overlay stages, and the eight wheat stages. Blocks support
-different textures per face (top, bottom, side, front), and materials carry roughness and
-transparency settings; the cutout pass handles leaves, glass, doors, beds, ladders, and
-torches with correct transparency. Item icons are separate procedural pixel-art canvases
-in `src/icons.js`.
+Per-pixel speckle uses a seeded random so textures are identical between runs. Tiles use a
+curated hue-shifted painterly palette (layered slate stone strata, warm loam, dune-rippled
+sand, clustered leaf fronds, burnished-brass ancient-relic beacon shells with luminous
+crystal conduits, and glowing magma channels), plus dedicated tiles for the furnace faces,
+chest faces, door leaves, bed pieces, ladder rungs, crack overlay stages, the eight wheat
+stages, and purely decorative wild flora (meadow tufts, wildflowers, woodland ferns and
+desert sage). In High graphics mode, grass, leaves, wild flora and water take continuous
+biome vertex tinting from the column climate model (`temp` and `humid`) alongside subtle
+world-space macro variation. Item icons are separate procedural pixel-art canvases in
+`src/icons.js`.
 
 ## Player and controls
 
@@ -1635,20 +1636,29 @@ Up to four players share one world through a small relay of the game's own:
 
 ## Lighting and atmosphere
 
-Minecraft-style per-voxel lighting baked into chunk meshes as vertex colors:
+Minecraft-style per-voxel lighting baked into chunk meshes with smooth four-corner vertex
+averaging and diagonal AO anisotropy correction:
 
 - Sky light: 15 open to the sky, propagating down and spreading into overhangs and cave
-  mouths with falloff; deep caves fade to near-black
-- Block light: torches emit 14, lit furnaces 13, spreading by flood fill losing one
-  level per block; brightness is the max of sky and block light
-- The sky contribution scales with the clock, so the surface darkens at night while
-  torch light stays constant; crops need light 9 or more
+  mouths with falloff; deep caves fade to deep indigo shadow
+- Block light: torches emit 14, lit furnaces 13, lava and active beacons 15, spreading by
+  flood fill losing one level per block
+- **Graphics preset (`High` / `Classic`)** in Settings → Display (browser-local preference):
+  - **High (default)**: separates warm sunlit/golden-hour/moonlit sky light from warm
+    flickering firelight, adds dynamic directional sun-angle shading on terrain, emissive
+    highlights for lava/torches/beacons/furnaces/runes, aerial perspective with valley mist
+    and Mie sun-scatter, ACES filmic tone mapping, a multi-band sky dome with drifting
+    stylized clouds, twinkling tinted stars, Milky Way and beacon-deepened night aurora,
+    Fresnel-reflective sparkling water, gentle wind sway on foliage/crops/wild flora,
+    animated orbital-ring beacons with ignition shockwaves, biome/time-of-day ambient motes
+    (pollen, fireflies, snow, cave spores), soft ground contact shadows, voxel-lit mobs and
+    held item, and a lightweight zero-dependency emissive bloom and vignette pass (`src/postfx.js`)
+  - **Classic**: reverts immediately to the original lightweight scalar shader and bypasses
+    clouds, decorative flora and post-processing for older GPUs or side-by-side comparison
 - Water and non-opaque blocks pass light: a column of falling water reads sky 15 top to
   bottom; light comes through the open corner of a stair
 - Light updates stay incremental: placing a torch updates the affected area and rebuilds
   only those chunk meshes
-- Plus ambient light, directional sunlight, fog matching the sky, a sky gradient, and
-  sun and moon discs in the sky
 
 ## Day/night cycle
 

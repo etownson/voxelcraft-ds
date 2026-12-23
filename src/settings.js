@@ -44,6 +44,25 @@ export function setCoordsShown(on) {
   for (const listener of listeners) listener();
 }
 
+/* Graphics preset: 'high' enables the full Atmospheric Frontier look (coloured
+   lighting, living sky & clouds, reflective water, biome palettes, swaying
+   flora and subtle bloom); 'classic' reverts to the original flat shader path
+   for older GPUs or side-by-side comparison. */
+const storedGraphics = storageGet(SETTINGS_KEY + ':graphics');
+let graphicsMode = storedGraphics === 'classic' ? 'classic' : 'high';
+
+/** Active graphics preset: 'high' or 'classic'. */
+export function graphicsQuality() { return graphicsMode; }
+
+/** True when the enhanced visual pipeline is active. */
+export function enhancedGraphics() { return graphicsMode !== 'classic'; }
+
+export function setGraphicsQuality(mode) {
+  graphicsMode = mode === 'classic' ? 'classic' : 'high';
+  storageSet(SETTINGS_KEY + ':graphics', graphicsMode);
+  for (const listener of listeners) listener();
+}
+
 /** Whoever paints a preference hears when one changes. */
 export function onSettingsChanged(listener) {
   listeners.add(listener);

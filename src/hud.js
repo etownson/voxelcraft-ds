@@ -164,6 +164,7 @@ export function renderHealth() {
     heart.classList.toggle('dark', i >= full + (half ? 1 : 0));
     heart.classList.toggle('half', half && i === full);
   }
+  healthBarEl.classList.toggle('low-health', !player.dead && points > 0 && points <= 6);
 }
 
 /**
@@ -2301,6 +2302,10 @@ export function paintWaypoint(target, pos, yaw) {
   if (target.label !== waypointText) {
     waypointText = target.label;
     waypointLabelEl.textContent = target.label;
+  }
+  const wpColor = target.color || '#f4d06f';
+  if (waypointEl.style.getPropertyValue('--waypoint-color') !== wpColor) {
+    waypointEl.style.setProperty('--waypoint-color', wpColor);
   }
   const rise = Math.abs(dy) > 4 ? (dy > 0 ? ' ▲' : ' ▼') : '';
   const distance = Math.round(Math.hypot(flat, dy)) + ' m' + rise;

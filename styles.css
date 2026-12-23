@@ -7,11 +7,12 @@
 */
 
 :root {
-  --panel: rgba(10, 14, 19, 0.7);
-  --panel-border: rgba(255, 255, 255, 0.16);
-  --slot: rgba(26, 28, 34, 0.74);
-  --slot-border: rgba(0, 0, 0, 0.55);
+  --panel: rgba(9, 14, 22, 0.78);
+  --panel-border: rgba(244, 208, 111, 0.24);
+  --slot: rgba(18, 24, 34, 0.78);
+  --slot-border: rgba(6, 10, 16, 0.72);
   --accent: #f4d06f;
+  --signal: #7fe3ef;
 }
 /* The colour emoji faces, fenced to the emoji ranges. Named bare in the
    font stack, they sit ahead of the generic monospace, and on Linux, where
@@ -88,28 +89,33 @@ html, body {
 #threat.threat-level { --threat: #f1e06a; }
 #threat.threat-beyond { --threat: #ec5a3a; }
 
-/* The day dial: a disc, day on its top half and night on its bottom half,
-   turned so the hour now sits under the notch. */
+/* The day dial: an ancient-brass celestial astrolabe turning so the current hour
+   sits under the top index notch. */
 #day-dial {
-  position: relative; width: 34px; height: 34px; flex: none;
+  position: relative; width: 38px; height: 38px; flex: none;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px rgba(10,16,24,0.75), 0 2px 8px rgba(0,0,0,0.45);
+  border: 1.5px solid rgba(244, 208, 111, 0.62);
+  box-shadow:
+    0 0 0 2px rgba(8, 13, 22, 0.85),
+    0 0 12px rgba(244, 208, 111, 0.18),
+    0 3px 10px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 244, 200, 0.24);
   overflow: hidden;
 }
 #day-dial .dial-face {
   position: absolute; inset: 0; border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 18%, #fff3b0 0 4px, #f4c64f 4.5px 6px, transparent 6.5px),
-    radial-gradient(circle at 50% 82%, #eef2ff 0 4px, transparent 4.5px),
-    linear-gradient(to bottom, #7cc3f2 0%, #a9dcf7 47%, #f2a65a 50%, #26305c 53%, #121a38 100%);
+    radial-gradient(circle at 50% 18%, #fffbe0 0 3.5px, #f4c64f 4px 6px, rgba(244, 198, 79, 0.22) 7px, transparent 10px),
+    radial-gradient(circle at 50% 82%, #eef4ff 0 3.5px, rgba(160, 196, 255, 0.35) 5.5px, transparent 8px),
+    linear-gradient(to bottom, #3b7ed0 0%, #8bc6ec 44%, #f49b56 50%, #24305f 55%, #091126 100%);
   will-change: transform;
 }
 #day-dial .dial-notch {
   position: absolute; left: 50%; top: -1px; width: 0; height: 0;
   transform: translateX(-50%);
   border-left: 4px solid transparent; border-right: 4px solid transparent;
-  border-top: 6px solid #f1f5f9;
-  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8));
+  border-top: 6px solid var(--accent);
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.95));
 }
 
 /* The builder's readout, only with ?debug: position and the chunk line. */
@@ -123,24 +129,33 @@ html, body {
 #debug.hidden { display: none; }
 #debug .muted { color: #9fb4c7; }
 
-/* The waypoint arrow, top centre: up is straight ahead. */
+/* The waypoint arrow, top centre: tinted to the active beacon's spectrum hue. */
 #waypoint {
+  --waypoint-color: #f4d06f;
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  font-size: 12px; letter-spacing: 0.02em; color: #f1f5f9;
-  text-shadow: 0 1px 0 rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.55);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 12px; letter-spacing: 0.04em; color: #f1f5f9;
+  text-shadow: 0 1px 0 rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.6);
   white-space: nowrap;
 }
 #waypoint.hidden { display: none; }
 #waypoint .waypoint-arrow {
   width: 26px; height: 26px;
-  background: #f4d06f;
-  clip-path: polygon(50% 0, 100% 72%, 62% 60%, 62% 100%, 38% 100%, 38% 60%, 0 72%);
-  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.9));
-  transition: transform 60ms linear;
+  background: var(--waypoint-color);
+  clip-path: polygon(50% 0, 100% 72%, 62% 58%, 62% 100%, 38% 100%, 38% 58%, 0 72%);
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.95)) drop-shadow(0 0 7px color-mix(in srgb, var(--waypoint-color) 55%, transparent));
+  transition: transform 60ms linear, background-color 240ms ease;
 }
 #waypoint.here .waypoint-arrow {
-  clip-path: circle(32% at 50% 50%);
+  clip-path: polygon(50% 10%, 90% 50%, 50% 90%, 10% 50%);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+#waypoint .waypoint-text {
+  padding: 2px 9px; border-radius: 3px;
+  background: rgba(9, 14, 22, 0.56);
+  border: 1px solid color-mix(in srgb, var(--waypoint-color) 36%, rgba(255,255,255,0.12));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 #waypoint .waypoint-distance { color: #c7d6e4; }
 
@@ -150,35 +165,42 @@ html, body {
   display: flex; flex-direction: column; align-items: center; gap: 7px;
 }
 #health {
-  display: flex; gap: 3px; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.55));
-  font-size: 17px; line-height: 1;
+  display: flex; gap: 3px; filter: drop-shadow(0 2px 1px rgba(0,0,0,0.65));
 }
-.heart { color: #e24343; transition: color 0.15s linear; }
-.heart.dark { color: #3a1418; }
+#health.low-health {
+  animation: health-pulse 0.85s ease-in-out infinite;
+}
+@keyframes health-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); filter: drop-shadow(0 0 6px rgba(235, 72, 72, 0.7)); }
+}
+.heart {
+  width: 15px; height: 14px; font-size: 0; line-height: 0; color: transparent;
+  background-size: contain; background-repeat: no-repeat; background-position: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 14'%3E%3Cpath d='M7.5 13.2L1.6 7.4C.3 6.1.3 3.9 1.6 2.5 2.9 1.2 5 1.2 6.4 2.5L7.5 3.7 8.6 2.5C10 1.2 12.1 1.2 13.4 2.5c1.3 1.4 1.3 3.6 0 4.9L7.5 13.2z' fill='%23e8464e' stroke='%23280a10' stroke-width='1.1'/%3E%3Cpath d='M3.2 3.7c.7-.6 1.7-.6 2.3 0' stroke='%23ffb3b8' stroke-width='1.3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+}
+.heart.dark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 14'%3E%3Cpath d='M7.5 13.2L1.6 7.4C.3 6.1.3 3.9 1.6 2.5 2.9 1.2 5 1.2 6.4 2.5L7.5 3.7 8.6 2.5C10 1.2 12.1 1.2 13.4 2.5c1.3 1.4 1.3 3.6 0 4.9L7.5 13.2z' fill='%23251018' stroke='%2310060a' stroke-width='1.1'/%3E%3C/svg%3E");
+}
 .heart.half {
-  color: transparent;
-  background: linear-gradient(90deg, #e24343 50%, #3a1418 50%);
-  -webkit-background-clip: text;
-  background-clip: text;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 14'%3E%3Cpath d='M7.5 13.2L1.6 7.4C.3 6.1.3 3.9 1.6 2.5 2.9 1.2 5 1.2 6.4 2.5L7.5 3.7 8.6 2.5C10 1.2 12.1 1.2 13.4 2.5c1.3 1.4 1.3 3.6 0 4.9L7.5 13.2z' fill='%23251018' stroke='%2310060a' stroke-width='1.1'/%3E%3Cpath d='M7.5 13.2L1.6 7.4C.3 6.1.3 3.9 1.6 2.5 2.9 1.2 5 1.2 6.4 2.5L7.5 3.7V13.2z' fill='%23e8464e' stroke='%23280a10' stroke-width='1'/%3E%3Cpath d='M3.2 3.7c.7-.6 1.7-.6 2.3 0' stroke='%23ffb3b8' stroke-width='1.3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
 }
-/* Armour row: ten shields, one per two defence points, filled from the right
-   the way Minecraft fills it. Hidden entirely while nothing is worn. */
+/* Armour row: ten shields, one per two defence points, filled from the right. */
 #armor {
   display: flex; flex-direction: row-reverse; gap: 3px;
-  filter: drop-shadow(0 2px 0 rgba(0,0,0,0.55));
+  filter: drop-shadow(0 2px 1px rgba(0,0,0,0.65));
 }
-/* renderArmorBar() asks for this while nothing is worn; without the rule the ten
-   empty shields stayed painted above the food bar. */
 #armor.hidden { display: none; }
 .shield {
-  width: 13px; height: 15px;
-  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
-  background: #c2d2e2;
-  transition: background 0.15s linear;
+  width: 14px; height: 15px;
+  background-size: contain; background-repeat: no-repeat; background-position: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 15'%3E%3Cpath d='M1.2 1.4H12.8V7.6C12.8 11 7 13.8 7 13.8S1.2 11 1.2 7.6V1.4z' fill='%23c4d8ec' stroke='%23121b28' stroke-width='1.2'/%3E%3Cpath d='M7 2.2v10.4M2.4 2.8h4.2' stroke='%23f2f8ff' stroke-width='1.1' stroke-linecap='round' opacity='.75'/%3E%3C/svg%3E");
 }
-.shield.dark { background: #2b3440; }
+.shield.dark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 15'%3E%3Cpath d='M1.2 1.4H12.8V7.6C12.8 11 7 13.8 7 13.8S1.2 11 1.2 7.6V1.4z' fill='%23222b38' stroke='%230d121a' stroke-width='1.2'/%3E%3C/svg%3E");
+}
 .shield.half {
-  background: linear-gradient(90deg, #c2d2e2 50%, #2b3440 50%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 15'%3E%3Cpath d='M1.2 1.4H12.8V7.6C12.8 11 7 13.8 7 13.8S1.2 11 1.2 7.6V1.4z' fill='%23222b38' stroke='%230d121a' stroke-width='1.2'/%3E%3Cpath d='M1.2 1.4H7V13.8S1.2 11 1.2 7.6V1.4z' fill='%23c4d8ec' stroke='%23121b28' stroke-width='1'/%3E%3C/svg%3E");
 }
 /* Air row: ten bubbles above the food bar, shown only while the eyes are
    under water or the lung is still filling. Anchored on the right and spent
@@ -238,33 +260,40 @@ html, body {
 }
 .haunch {
   width: 15px; height: 14px;
-  clip-path: polygon(20% 0, 80% 0, 100% 36%, 76% 74%, 48% 100%, 12% 76%, 0 38%);
-  background: #d98a4a;
-  transition: background 0.15s linear;
+  background-size: contain; background-repeat: no-repeat; background-position: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 14'%3E%3Cpath d='M3.2 1.4h6.8c2 0 3.6 1.6 3.6 3.6 0 2.7-2.4 5.5-5.8 7.6-1.4-.9-4.7-3.4-5.9-5.9C1.1 4.6 1.6 1.4 3.2 1.4z' fill='%23df924e' stroke='%232c1607' stroke-width='1.1'/%3E%3Cpath d='M4 3.3h4.2' stroke='%23ffd3a0' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
 }
-.haunch.dark { background: #33200f; }
+.haunch.dark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 14'%3E%3Cpath d='M3.2 1.4h6.8c2 0 3.6 1.6 3.6 3.6 0 2.7-2.4 5.5-5.8 7.6-1.4-.9-4.7-3.4-5.9-5.9C1.1 4.6 1.6 1.4 3.2 1.4z' fill='%232a190d' stroke='%23120904' stroke-width='1.1'/%3E%3C/svg%3E");
+}
 .haunch.half {
-  background: linear-gradient(90deg, #d98a4a 50%, #33200f 50%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 14'%3E%3Cpath d='M3.2 1.4h6.8c2 0 3.6 1.6 3.6 3.6 0 2.7-2.4 5.5-5.8 7.6-1.4-.9-4.7-3.4-5.9-5.9C1.1 4.6 1.6 1.4 3.2 1.4z' fill='%232a190d' stroke='%23120904' stroke-width='1.1'/%3E%3Cpath d='M3.2 1.4H7.5v11.1c-1.4-.9-4.4-3.3-5.6-5.8C1.1 4.6 1.6 1.4 3.2 1.4z' fill='%23df924e' stroke='%232c1607' stroke-width='1'/%3E%3C/svg%3E");
 }
 
 #hotbar {
-  display: flex; gap: 2px; padding: 3px;
-  background: rgba(14, 16, 20, 0.55);
-  border: 2px solid rgba(255,255,255,0.22);
-  border-radius: 4px;
+  display: flex; gap: 3px; padding: 4px;
+  background: rgba(9, 14, 22, 0.72);
+  border: 1.5px solid rgba(244, 208, 111, 0.28);
+  border-radius: 5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 .slot {
   position: relative; width: 46px; height: 46px;
   background: var(--slot);
-  border: 2px solid var(--slot-border);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+  border: 1.5px solid var(--slot-border);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.05);
 }
-#screen-panel .slot { background: rgba(30, 33, 40, 0.64); }
-#screen-panel .slot.selected { background: rgba(78, 82, 94, 0.72); }
+#screen-panel .slot { background: rgba(20, 26, 36, 0.72); }
+#screen-panel .slot.selected { background: rgba(68, 76, 94, 0.8); }
 .slot.selected {
-  background: rgba(78, 82, 94, 0.78);
-  border-color: rgba(255,255,255,0.92);
-  box-shadow: inset 0 0 0 2px rgba(0,0,0,0.35), 0 0 8px rgba(255,255,255,0.18);
+  background: rgba(58, 68, 86, 0.82);
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 248, 220, 0.72),
+    0 0 12px rgba(244, 208, 111, 0.34);
 }
 .slot .key {
   position: absolute; left: 3px; top: 1px;
@@ -330,14 +359,23 @@ html, body {
 /* The transmission panel: the transmitter talking above the hotbar. It takes
    no clicks and steals no keys — it reads over the world and then leaves. */
 #transmission {
-  position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 142px; transform: translateX(-50%);
   width: min(520px, 88vw);
-  padding: 10px 14px; border-radius: 4px;
-  background: rgba(10, 16, 22, 0.82);
-  border: 1px solid rgba(127, 227, 239, 0.35);
-  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.5);
-  color: #cfeef5; text-shadow: 0 1px 0 rgba(0,0,0,0.9);
-  font-size: 13px; line-height: 1.45;
+  padding: 11px 16px; border-radius: 4px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(127, 227, 239, 0.025) 0 1px,
+      transparent 1px 4px
+    ),
+    rgba(8, 15, 24, 0.86);
+  border: 1px solid rgba(127, 227, 239, 0.36);
+  border-left: 3px solid var(--signal);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.58), inset 0 0 0 1px rgba(127, 227, 239, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #d6f2f8; text-shadow: 0 1px 0 rgba(0,0,0,0.9);
+  font-size: 13px; line-height: 1.48;
   opacity: 0; transition: opacity 0.5s ease;
   pointer-events: none;
 }
@@ -568,22 +606,33 @@ kbd {
   display: flex; flex-direction: column;
   width: min(900px, 96vw);
   height: min(620px, 94vh);
-  background: var(--panel);
-  border: 2px solid var(--panel-border);
-  border-radius: 2px;
-  box-shadow: 0 24px 70px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.04);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background:
+    linear-gradient(var(--accent), var(--accent)) top left / 14px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top left / 2px 14px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top right / 14px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top right / 2px 14px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom left / 14px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom left / 2px 14px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom right / 14px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom right / 2px 14px no-repeat,
+    var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 3px;
+  box-shadow: 0 28px 80px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 #overlay .menu-header {
   display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
   padding: 18px 26px 14px;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
+  border-bottom: 1px solid rgba(244, 208, 111, 0.14);
+  background: linear-gradient(90deg, rgba(244, 208, 111, 0.06), transparent 65%);
 }
 #overlay h1 {
   margin: 0; font-size: clamp(24px, 4vw, 36px); font-weight: 700;
-  letter-spacing: 0.26em;
-  color: #f7f3e2; text-shadow: 0 3px 0 #22303d, 0 0 22px rgba(130, 190, 255, 0.25);
+  letter-spacing: 0.28em;
+  color: #faf4e1;
+  text-shadow: 0 3px 0 #1c2838, 0 0 28px rgba(127, 227, 239, 0.28);
 }
 #overlay .subtitle {
   margin: 0; font-size: 11px; letter-spacing: 0.08em;
@@ -801,13 +850,22 @@ kbd {
 #screen-layer.hidden { display: none; }
 #screen-panel {
   --inv-slot: 46px;
-  background: var(--panel);
-  border: 2px solid var(--panel-border);
-  border-radius: 2px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) top left / 12px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top left / 2px 12px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top right / 12px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top right / 2px 12px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom left / 12px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom left / 2px 12px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom right / 12px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom right / 2px 12px no-repeat,
+    var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 3px;
   padding: 16px 18px 14px;
-  box-shadow: 0 24px 70px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.04);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  box-shadow: 0 26px 76px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   max-width: 96vw; max-height: 94vh; overflow: auto;
 }
 #screen-title {

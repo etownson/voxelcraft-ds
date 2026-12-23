@@ -45,10 +45,14 @@ const heldCutoutMaterial = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   fog: false
 });
+const HELD_ARM_BASE = new THREE.Color(0xd7a06f);
 const heldArmMaterial = new THREE.MeshBasicMaterial({
-  color: 0xd7a06f,
+  color: HELD_ARM_BASE.clone(),
   fog: false
 });
+const heldTintScratch = new THREE.Color(1, 1, 1);
+let activeHeldIconMat = null;
+let activeHeldEnchanted = false;
 const ITEM_CUBE_SIZE = 0.26;
 const itemCubeGeometryCache = new Map();
 
@@ -173,6 +177,8 @@ function updateHeldItemModel(stack) {
   const key = stack ? stack.id : 'hand';
   if (key === heldModelKey) return;
   heldModelKey = key;
+  activeHeldIconMat = null;
+  activeHeldEnchanted = false;
   clearHeldModel();
 
   if (!stack) {
@@ -181,6 +187,7 @@ function updateHeldItemModel(stack) {
   }
   const item = ITEMS.get(stack.id);
   if (!item) return;
+  activeHeldEnchanted = !!item.enchanted;
 
   if (item.kind === 'block') {
     const block = BLOCKS[item.blockId];
@@ -201,6 +208,7 @@ function updateHeldItemModel(stack) {
 
   const material = heldIconMaterial(stack.id);
   if (!material) return;
+  activeHeldIconMat = material;
   const icon = new THREE.Mesh(heldIconGeometry, material);
   icon.position.set(0.01, 0.03, 0.1);
   // Cancel most of the root's yaw so flat item sprites still face the camera.
@@ -235,6 +243,25 @@ export function updateHeldItem(dt, frame) {
   }
 
   updateHeldItemModel(frame.stack);
+
+  // Tint the held item smoothly with local world light so it fits caves, sunset and torchlight.
+  if (frame.lightColor) {
+    heldTintScratch.setRGB(frame.lightColor[0], frame.lightColor[1], frame.lightColor[2]);
+  } else {
+    heldTintScratch.setRGB(1, 1, 1);
+  }
+  if (activeHeldEnchanted) {
+    const shimmer = 0.5 + 0.5 * Math.sin(performance.now() * 0.0045);
+    heldTintScratch.r = Math.min(1.2, heldTintScratch.r + 0.14 * shimmer);
+    heldTintScratch.g = Math.min(1.15, heldTintScratch.g + 0.08 * shimmer);
+    heldTintScratch.b = Math.min(1.3, heldTintScratch.b + 0.24 * shimmer);
+  }
+  heldCubeMaterial.color.copy(heldTintScratch);
+  heldCutoutMaterial.color.copy(heldTintScratch);
+  heldArmMaterial.color.copy(HELD_ARM_BASE).multiply(heldTintScratch);
+  if (activeHeldIconMat) {
+    activeHeldIconMat.color.copy(heldTintScratch);
+  }
 
   // Turning the camera sways the held item slightly.
   const yawDelta = frame.yaw - heldLastYaw;

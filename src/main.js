@@ -54,12 +54,13 @@ import {
   beaconReport, beaconSites, beaconsActivatedCount, clearBeaconBeams,
   frontierZone, threatZoneAt, threatZoneCount,
   nextBeacon, plantBeaconMonuments, restoreBeaconProgress, setBeaconGate, setBeaconLitListener, setBeaconPainter,
-  setSpawnPoint0, setTransmissionDeliverer, setTransmissionResolver, spawnPoint, startingEssence
+  setBeaconVisualsEnhanced, setSpawnPoint0, setTransmissionDeliverer, setTransmissionResolver,
+  spawnPoint, startingEssence, updateBeaconVisuals
 } from './beacons.js';
 import { isWorldDirty, markWorldDirty, world } from './chunks.js';
 import { attackMob, clearMobTarget, mobTarget, updateCombat, updateMobTarget } from './combat.js';
 import {
-  AIR_MAX, B, CHUNK_SIZE, DAY_LENGTH_SECONDS, DEATH_ESSENCE_LOSS, DAY_START, EXHAUSTION_THRESHOLD, EYE_HEIGHT, HUNGER_MAX,
+  AIR_MAX, B, BEACON_COUNT, CHUNK_SIZE, DAY_LENGTH_SECONDS, DEATH_ESSENCE_LOSS, DAY_START, EXHAUSTION_THRESHOLD, EYE_HEIGHT, HUNGER_MAX,
   HUNGER_REGEN_MIN, SATURATION_ON_RESPAWN, WATER_NEIGHBORS, WATER_TICK_SECONDS, WORLD_HEIGHT,
   WORLD_SEED, blockIndex, clamp
 } from './config.js';
@@ -87,8 +88,8 @@ import {
 } from './essence.js';
 import { isFarmlandWet, updateCrops } from './farming.js';
 import {
-  emberCount, explosionEffects, setFxView, torchEmbers, updateAudio, updateBreakParticles,
-  updateExplosionEffects, updateTorchEmbers
+  emberCount, explosionEffects, setFxView, torchEmbers, updateAmbientAtmosphere, updateAudio,
+  updateBreakParticles, updateExplosionEffects, updateTorchEmbers
 } from './fx.js';
 import {
   damagePlayer, healPlayer, respawnPlayer, setDeathView, setRespawnArrival, tryEatSelectedItem,
@@ -128,7 +129,8 @@ import {
 } from './inventory.js';
 import {
   hostileCap, MOB_SPAWN_MAX_RADIUS, MOB_SPAWN_MIN_RADIUS, mobCap, passiveCap,
-  PASSIVE_SPAWN_RADIUS, countMobs, damageMob, explode, herdRollReady, hostileSpawnTally, mobs, setMobWorld,
+  PASSIVE_SPAWN_RADIUS, countMobs, damageMob, explode, herdRollReady, hostileSpawnTally, mobs,
+  setMobVisualsEnhanced, setMobWorld,
   rescaleHostileHealth, setTntCatcher, sightClear, spawnMob,
   trySpawnHostile, trySpawnPassive, updateMobs, zeroSpawnTally
 } from './mob.js';
@@ -149,7 +151,8 @@ import {
 import {
   aimPlayer, applyLook, player, setAirPainter, setDamageFlash, setHealthPainter, setHungerPainter, view
 } from './player.js';
-import { camera, renderer, scene, skyDome } from './render.js';
+import { camera, renderer, scene, setRenderEnhanced, skyDome } from './render.js';
+import { renderWorldScene, resizePostFx, setPostFxEnabled } from './postfx.js';
 import {
   ACTIVE_SAVE_KEY, LEGACY_SAVE_KEYS, SAVE_KEY, SAVE_SCHEMA, applySavedBlockEntities, applySavedEdits,
   coopGuestKey, forgetSavedWorld, migrateSave, newerSaveFound, setSaveTarget, formatSavedAt, hasCurrentSave, hasLegacySave, onSaveWritten,
@@ -161,7 +164,7 @@ import {
 } from './save.js';
 import { registerSpeaker } from './say.js';
 import { tossFromHand } from './toss.js';
-import { coopName, storyConfigured } from './settings.js';
+import { coopName, enhancedGraphics, onSettingsChanged, storyConfigured } from './settings.js';
 import {
   activeStory, beaconTransmissionLines, clearPendingStory, clearStory, generateInitialStory,
   generateReactiveBeacon, loadPendingStory, restoreStory, setBeaconLines, setStoryChangedListener,
@@ -170,7 +173,8 @@ import {
 import { setTransmissionSource } from './transmissions.js';
 import {
   advanceDayTime, applyDayNight, clockHours, dayTime, daylight, formatClock, isNight,
-  setDayTime, setTimeScale, timeScale, updateDayNight, updateWaterLook
+  setDayTime, setSkyBeaconRatio, setSkyEnhanced, setTimeScale, skyLightingState,
+  timeScale, updateDayNight, updateWaterLook
 } from './sky.js';
 import { desiredFluid, updateWater, waterTick } from './water.js';
 import {
@@ -645,7 +649,20 @@ setDebugWitness(markPacingAssisted);
    song waits on. A beacon is lit before its words arrive, so the transmission
    that leaves no beacon to point at is the fifth one. */
 let finaleSongWaiting = false;
-setBeaconPainter(paintMenuMission);
+setBeaconPainter(() => {
+  paintMenuMission();
+  setSkyBeaconRatio(beaconsActivatedCount() / BEACON_COUNT);
+});
+function syncGraphicsQuality() {
+  const high = enhancedGraphics();
+  setRenderEnhanced(high);
+  setSkyEnhanced(high);
+  setBeaconVisualsEnhanced(high);
+  setMobVisualsEnhanced(high);
+  setPostFxEnabled(high);
+}
+syncGraphicsQuality();
+onSettingsChanged(syncGraphicsQuality);
 setBeaconLitListener((index) => announceBeacon(index, !!(activeStory() && storyConfigured())));
 /* A guest's essence is the room's, but the mission is the host's to move. */
 setBeaconGate(() => (isCoopGuest()
@@ -896,8 +913,23 @@ setCursorView({
 
 /* The held item's frame: the view model reads the game only through this. */
 function heldFrame() {
+  const stack = getSelectedStack();
+  let lightColor = null;
+  if (enhancedGraphics()) {
+    const px = Math.floor(player.pos.x);
+    const py = Math.floor(player.pos.y + EYE_HEIGHT);
+    const pz = Math.floor(player.pos.z);
+    const skyLvl = world.getSkyLight(px, py, pz) / 15;
+    let blkLvl = world.getBlockLight(px, py, pz) / 15;
+    if (stack && stack.id === 'torch') blkLvl = Math.max(blkLvl, 0.88);
+    const ls = skyLightingState();
+    const r = clamp(Math.max(skyLvl * ls.skyColor.r, 0.16) + blkLvl * ls.blockColor.r * 0.72, 0.18, 1.12);
+    const g = clamp(Math.max(skyLvl * ls.skyColor.g, 0.18) + blkLvl * ls.blockColor.g * 0.62, 0.18, 1.08);
+    const b = clamp(Math.max(skyLvl * ls.skyColor.b, 0.22) + blkLvl * ls.blockColor.b * 0.48, 0.20, 1.08);
+    lightColor = [r, g, b];
+  }
   return {
-    stack: getSelectedStack(),
+    stack,
     yaw: view.yaw,
     pitch: view.pitch,
     speed: Math.hypot(player.vel.x, player.vel.z),
@@ -905,7 +937,8 @@ function heldFrame() {
     hidden: !!activeScreen || player.dead,
     mining: isMiningHeld() && isMining() && !player.dead,
     swingInterval: MINING_SWING_INTERVAL,
-    draw: bowDraw()
+    draw: bowDraw(),
+    lightColor
   };
 }
 
@@ -2932,7 +2965,7 @@ renderer.info.autoReset = false;
 function renderGame() {
   renderer.info.reset();
   renderer.autoClear = true;
-  renderer.render(scene, camera);
+  renderWorldScene(scene, camera);
 
   // Draw the held item over the world with a fresh depth buffer.
   renderer.autoClear = false;
@@ -3033,8 +3066,21 @@ function animate(now) {
   }
 
   // Runs after the day/night pass so the water's murk sits on top of the sky's
-  // fog, and outside the pause branch so the sea keeps breathing behind a screen.
+  // fog, and outside the pause branch so the sea and beacons keep breathing behind a screen.
   updateWaterLook(dt, player.headInWater, player.headInLava);
+  updateBeaconVisuals(dt);
+  if (!player.headInWater && !player.headInLava) {
+    const wx = Math.floor(player.pos.x);
+    const wz = Math.floor(player.pos.z);
+    const skyAtEye = world.getSkyLight(wx, Math.floor(player.pos.y + EYE_HEIGHT), wz);
+    updateAmbientAtmosphere(dt, {
+      pos: player.pos,
+      daylight,
+      biome: sampleColumn(wx, wz).biome,
+      underground: skyAtEye < 4 && player.pos.y < 52,
+      enhanced: enhancedGraphics()
+    });
+  }
   paintBurning(!player.dead && (player.inLava || player.fireTime > 0));
   paintWaypoint(activeWaypoint(), player.pos, view.yaw);
   paintThreat(threatZoneAt(player.pos.x, player.pos.y, player.pos.z), frontierZone(), threatZoneCount());
@@ -3062,6 +3108,7 @@ window.addEventListener('resize', () => {
   heldCamera.aspect = camera.aspect;
   heldCamera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  resizePostFx();
 });
 
 requestAnimationFrame(animate);

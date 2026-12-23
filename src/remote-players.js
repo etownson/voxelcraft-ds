@@ -11,7 +11,7 @@
  */
 
 import * as THREE from 'three';
-import { camera, scene } from './render.js';
+import { camera, createContactShadow, scene } from './render.js';
 
 /** How quickly a body closes on where it was last said to be, per second. */
 const EASE_RATE = 14;
@@ -89,7 +89,8 @@ function buildBody(id) {
   eyeR.position.x = 0.1;
   head.add(skull, hair, eyeL, eyeR);
 
-  group.add(legL, legR, torso, armL, armR, head);
+  const shadow = createContactShadow(0.46);
+  group.add(legL, legR, torso, armL, armR, head, shadow);
   return { group, head, legL, legR, armL, armR };
 }
 

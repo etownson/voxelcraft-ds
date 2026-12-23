@@ -27,11 +27,31 @@ import { camera, scene } from './render.js';
 export const rayDirection = new THREE.Vector3();
 export let currentTarget = null;
 
-const outlineGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004));
+/* Corner-bracketed target frame: reads cleanly against both bright snow and dark stone. */
+function buildBracketOutlineGeometry(half = 0.503, leg = 0.24) {
+  const verts = [];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const x = sx * half;
+        const y = sy * half;
+        const z = sz * half;
+        verts.push(x, y, z, x - sx * leg, y, z);
+        verts.push(x, y, z, x, y - sy * leg, z);
+        verts.push(x, y, z, x, y, z - sz * leg);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  return geometry;
+}
+
+const outlineGeometry = buildBracketOutlineGeometry(0.504, 0.25);
 const outlineMaterial = new THREE.LineBasicMaterial({
-  color: 0x000000,
+  color: 0xf4d06f,
   transparent: true,
-  opacity: 0.55,
+  opacity: 0.78,
   depthWrite: false
 });
 export const targetOutline = new THREE.LineSegments(outlineGeometry, outlineMaterial);
@@ -214,6 +234,7 @@ export function updateTarget() {
       currentTarget.y + 0.5,
       currentTarget.z + 0.5
     );
+    outlineMaterial.opacity = 0.66 + 0.16 * Math.sin(performance.now() * 0.0045);
     targetOutline.visible = true;
   } else {
     targetOutline.visible = false;

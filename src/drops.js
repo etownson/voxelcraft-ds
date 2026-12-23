@@ -29,7 +29,7 @@ import { spawnBurstParticles } from './fx.js';
 import { buildItemCubeGeometry } from './held.js';
 import { ITEM_ICONS } from './icons.js';
 import { player } from './player.js';
-import { scene } from './render.js';
+import { createContactShadow, scene } from './render.js';
 
 /* ---------- Item entities ---------- */
 
@@ -99,6 +99,7 @@ export function spawnItemDrop(itemId, count, x, y, z, scatter = true, dur, conte
   const mesh = createItemDropMesh(itemId);
   if (!mesh) return null;
 
+  const shadow = createContactShadow(0.24);
   const entity = {
     serial: itemEntitySerial++,
     itemId,
@@ -114,10 +115,13 @@ export function spawnItemDrop(itemId, count, x, y, z, scatter = true, dur, conte
     age: 0,
     pickupDelay: 0.45,
     phase: Math.random() * Math.PI * 2,
-    mesh
+    mesh,
+    shadow
   };
   mesh.position.copy(entity.pos);
+  shadow.position.set(x, y + 0.02, z);
   scene.add(mesh);
+  scene.add(shadow);
   itemEntities.push(entity);
   return entity;
 }
@@ -202,6 +206,7 @@ function removeItemEntity(index) {
   const entity = itemEntities[index];
   if (!entity) return;
   scene.remove(entity.mesh);
+  if (entity.shadow) scene.remove(entity.shadow);
   itemEntities.splice(index, 1);
   if (entity.shared) dropShare.gone(entity);
 }
@@ -314,6 +319,13 @@ export function updateItemEntities(dt) {
       entity.pos.z
     );
     entity.mesh.rotation.y += dt * 2.6;
+    if (entity.shadow) {
+      const below = BLOCKS[world.getBlock(
+        Math.floor(entity.pos.x), Math.floor(entity.pos.y - 0.05), Math.floor(entity.pos.z)
+      )].solid;
+      entity.shadow.visible = below;
+      entity.shadow.position.set(entity.pos.x, Math.floor(entity.pos.y) + 0.025, entity.pos.z);
+    }
   }
 }
 

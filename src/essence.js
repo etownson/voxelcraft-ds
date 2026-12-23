@@ -146,26 +146,28 @@ let bubbleMaterial = null;
  * the world ever drops.
  */
 function bubbleTexture() {
-  const canvas = createCanvas(16);
+  const canvas = createCanvas(32);
   const ctx = canvas.getContext('2d');
-  const heart = ctx.createRadialGradient(8, 7, 1, 8, 8, 7.5);
-  heart.addColorStop(0, 'rgba(226, 250, 255, 0.95)');
-  heart.addColorStop(0.45, 'rgba(120, 216, 235, 0.8)');
-  heart.addColorStop(0.85, 'rgba(64, 160, 190, 0.55)');
-  heart.addColorStop(1, 'rgba(40, 110, 140, 0)');
-  ctx.fillStyle = heart;
+  // Soft outer luminous aura so dropped essence pops cleanly at dusk and night.
+  const aura = ctx.createRadialGradient(16, 16, 2, 16, 16, 15.5);
+  aura.addColorStop(0, 'rgba(240, 254, 255, 1.0)');
+  aura.addColorStop(0.28, 'rgba(148, 236, 252, 0.92)');
+  aura.addColorStop(0.55, 'rgba(66, 186, 224, 0.52)');
+  aura.addColorStop(0.82, 'rgba(42, 132, 186, 0.18)');
+  aura.addColorStop(1, 'rgba(30, 90, 140, 0)');
+  ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(8, 8, 7.5, 0, Math.PI * 2);
+  ctx.arc(16, 16, 15.5, 0, Math.PI * 2);
   ctx.fill();
-  // A short bright arc at the upper left, the way light finds a soap film.
-  ctx.strokeStyle = 'rgba(240, 252, 255, 0.9)';
-  ctx.lineWidth = 1.5;
+  // Crisp crystalline catch-light arc at the upper left.
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(8, 8, 5.5, Math.PI * 1.05, Math.PI * 1.45);
+  ctx.arc(16, 16, 8.2, Math.PI * 1.08, Math.PI * 1.48);
   ctx.stroke();
   const texture = new THREE.CanvasTexture(canvas);
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
   return texture;
 }
@@ -175,7 +177,8 @@ function sharedBubbleMaterial() {
     bubbleMaterial = new THREE.SpriteMaterial({
       map: bubbleTexture(),
       transparent: true,
-      depthWrite: false
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
   }
   // Each bubble fades on its own clock, and a shared material cannot fade
@@ -319,7 +322,8 @@ export function updateEssenceBubbles(dt) {
     const fading = Math.min(1, (BUBBLE_LIFETIME - entity.age) / BUBBLE_FADE);
     entity.mesh.visible = true;
     entity.mesh.material.opacity = arriving * fading;
-    const scale = BUBBLE_SCALE * arriving;
+    const pulse = 1 + 0.14 * Math.sin(entity.age * 4.5 + entity.phase);
+    const scale = BUBBLE_SCALE * 1.45 * arriving * pulse;
     entity.mesh.scale.set(scale, scale, 1);
     entity.mesh.position.set(
       entity.pos.x,
