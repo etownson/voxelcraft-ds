@@ -57,6 +57,9 @@ untouched by the bank's conversions, and `tools/build-cc0-bank.py` leaves them
 alone on purpose; `src/audio.js` names every file in its asset map, so a folder
 and that map have to change together.
 
+The repository's MIT License (`LICENSE`) does not cover these songs. No
+permission is given to reuse or redistribute anything under `assets/music/`.
+
 ## Generated files
 
 `assets/audio/event_heartbeat_1.wav` and `assets/audio/mob_creeper_1.wav` are

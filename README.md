@@ -75,3 +75,10 @@ There's no compiler, so these checks act as the build:
 The sound effects are CC0 (Kenney, OpenGameArt, SpritePilot), and the music was made
 for the project. Textures, icons and geometry are all procedural. See
 [CREDITS.md](CREDITS.md).
+
+## License
+
+VoxelVerse is released under the [MIT License](LICENSE), except for the music. The
+songs in `assets/music/` are not covered by the MIT License, and no permission is given
+to reuse or redistribute them. The third-party sound effects in `assets/audio/` remain
+CC0.
