@@ -276,8 +276,66 @@ const ARMOR_PALETTES = {
   diamond: ['#083b45', '#0f6270', '#1a8b9c', '#2fb4c3', '#5fd9e4', '#9beef5']
 };
 
-function makeArmorIcon(item) {
-  const shades = ARMOR_PALETTES[item.tier] || ARMOR_PALETTES.leather;
+function hexToRgb(hex) {
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16)
+  ];
+}
+
+function rgbHex(r, g, b) {
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return '#' + c(r) + c(g) + c(b);
+}
+
+/**
+ * Builds the 6-tone sprite palette [outline, dark, mid, body, highlight, shine]
+ * for a dyed piece of armour. Leather takes the pure dye across every shade;
+ * iron and diamond keep a metallic or crystalline specular sheen on the bright
+ * tones so their material tier still reads cleanly under the colour.
+ */
+function dyedArmorPalette(hex, tier) {
+  const [r, g, b] = hexToRgb(hex);
+  const scale = (k, lift = 0) => rgbHex(
+    r * k + (255 - r) * lift,
+    g * k + (255 - g) * lift,
+    b * k + (255 - b) * lift
+  );
+  if (tier === 'iron') {
+    return [
+      scale(0.24),
+      scale(0.46),
+      scale(0.76),
+      rgbHex(r * 0.84 + 34, g * 0.84 + 34, b * 0.84 + 38),
+      rgbHex(r * 0.56 + 106, g * 0.56 + 106, b * 0.56 + 112),
+      rgbHex(r * 0.28 + 178, g * 0.28 + 178, b * 0.28 + 184)
+    ];
+  }
+  if (tier === 'diamond') {
+    return [
+      scale(0.22),
+      scale(0.48),
+      scale(0.78),
+      rgbHex(r * 0.86 + 12, g * 0.86 + 26, b * 0.86 + 32),
+      rgbHex(r * 0.62 + 54, g * 0.62 + 96, b * 0.62 + 104),
+      rgbHex(r * 0.34 + 126, g * 0.34 + 168, b * 0.34 + 174)
+    ];
+  }
+  return [
+    scale(0.26),
+    scale(0.52),
+    scale(0.78),
+    scale(1.0),
+    scale(1.0, 0.24),
+    scale(1.0, 0.46)
+  ];
+}
+
+function makeArmorIcon(item, dyeHex = null) {
+  const shades = dyeHex
+    ? dyedArmorPalette(dyeHex, item.tier)
+    : (ARMOR_PALETTES[item.tier] || ARMOR_PALETTES.leather);
   const sprite = ARMOR_SPRITES[item.armorSlot] || ARMOR_SPRITES.head;
   const canvas = createCanvas(16);
   const ctx = canvas.getContext('2d');
@@ -294,6 +352,34 @@ function makeArmorIcon(item) {
   }
 
   return upscaleIcon(canvas);
+}
+
+/** A pile of powdered pigment painted in a dye's own colour palette. */
+function makeDyeIcon(item) {
+  const [r, g, b] = hexToRgb(item.dyeColor);
+  const outline = rgbHex(r * 0.42, g * 0.42, b * 0.42);
+  const dark = rgbHex(r * 0.68, g * 0.68, b * 0.68);
+  const mid = rgbHex(r * 0.9, g * 0.9, b * 0.9);
+  const body = item.dyeColor;
+  const hi = rgbHex(r + (255 - r) * 0.34, g + (255 - g) * 0.34, b + (255 - b) * 0.34);
+  return makePixelIcon((px) => {
+    px(5, 4, outline, 6, 1);
+    px(4, 5, outline, 8, 2);
+    px(3, 7, outline, 10, 4);
+    px(4, 11, outline, 8, 2);
+    px(5, 5, body, 6, 1);
+    px(4, 6, body, 8, 4);
+    px(5, 10, mid, 6, 2);
+    px(4, 9, dark, 2, 2);
+    px(10, 9, dark, 2, 2);
+    px(5, 11, dark, 6, 1);
+    px(6, 5, hi, 3, 2);
+    px(5, 7, hi, 2, 1);
+    px(9, 7, mid, 2, 2);
+    px(2, 12, body, 1, 1);
+    px(13, 11, mid, 1, 1);
+    px(12, 4, hi, 1, 1);
+  });
 }
 
 function drawBlockFace(ctx, tileIndex, ox, oy, ux, uy, vx, vy, tint) {
@@ -381,6 +467,15 @@ function makeBlockItemIcon(block) {
     const half = ATLAS_TILE / 2;
     ctx.drawImage(atlasCanvas, sx, sy + half, ATLAS_TILE, half, 4, 36, 56, 22);
     ctx.drawImage(atlasCanvas, sx, sy, ATLAS_TILE, half, 4, 14, 28, 22);
+    return canvas;
+  }
+
+  // A flower item shows its flat 2D blossom sprite, like a torch or door, so
+  // gathered flowers stay crisp and readable in the hotbar.
+  if (block.flora) {
+    const sx = (block.tileSide % ATLAS_GRID) * ATLAS_TILE;
+    const sy = ((block.tileSide / ATLAS_GRID) | 0) * ATLAS_TILE;
+    ctx.drawImage(atlasCanvas, sx, sy, ATLAS_TILE, ATLAS_TILE, 6, 4, 52, 56);
     return canvas;
   }
 
@@ -601,18 +696,6 @@ const MATERIAL_ICON_PAINTERS = {
     px(5, 5, '#c6f7fb', 1, 1);
     px(9, 6, '#9ceef8', 1, 1);
   },
-  wool(px) {
-    // A fluffy ball of raw fleece: pale body, grey belly, a few locks.
-    px(5, 3, '#f2f0e6', 6, 1);
-    px(3, 4, '#f2f0e6', 10, 6);
-    px(4, 10, '#e4e1d4', 8, 2);
-    px(5, 12, '#cfccbe', 6, 1);
-    px(5, 5, '#ffffff', 3, 2);
-    px(6, 7, '#d8d5c8', 2, 1);
-    px(9, 8, '#d8d5c8', 2, 1);
-    px(4, 4, '#c9c6b8', 1, 1);
-    px(11, 6, '#c9c6b8', 1, 1);
-  },
   shears(px) {
     // Two steel blades crossing over looped finger rings, the same glyph
     // doodled into the crafting table top.
@@ -783,11 +866,41 @@ for (const [itemId, item] of ITEMS) {
     canvas = makeToolIcon(item);
   } else if (item.kind === 'armor') {
     canvas = makeArmorIcon(item);
+  } else if (item.kind === 'dye') {
+    canvas = makeDyeIcon(item);
   } else {
     canvas = makeMaterialIcon(itemId);
   }
   if (item.enchanted) addEnchantGlint(canvas);
   ITEM_ICONS.set(itemId, { canvas, url: canvas.toDataURL() });
+}
+
+const DYED_ARMOR_ICONS = new Map();
+
+/**
+ * Icon art for any item id with an optional armour dye hex colour. Undyed items
+ * return the prebuilt static icon; dyed armour icons are painted lazily and
+ * cached by `itemId:dye` so hotbar, screens, drops and held view share one canvas.
+ */
+export function iconForItem(itemId, dye = null) {
+  if (!dye) return ITEM_ICONS.get(itemId) || null;
+  const item = ITEMS.get(itemId);
+  if (!item || item.kind !== 'armor') return ITEM_ICONS.get(itemId) || null;
+  const key = itemId + ':' + dye.toLowerCase();
+  let art = DYED_ARMOR_ICONS.get(key);
+  if (!art) {
+    const canvas = makeArmorIcon(item, dye);
+    if (item.enchanted) addEnchantGlint(canvas);
+    art = { canvas, url: canvas.toDataURL() };
+    DYED_ARMOR_ICONS.set(key, art);
+  }
+  return art;
+}
+
+/** Icon art for a live stack, honouring armour dye colour when present. */
+export function iconForStack(stack) {
+  if (!stack) return null;
+  return iconForItem(stack.id, stack.dye || null);
 }
 
 function averageTileColor(tileIndex) {

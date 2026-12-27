@@ -153,6 +153,12 @@ import { DEFAULT_WORLD_ID, activeWorld, registerWorldKey, worldKey } from './wor
  * object holding the world's LLM-generated story bible and transmissions,
  * written only when the world has a custom story. A save without it plays
  * the canonical transmissions, and the snapshot guard writes nothing extra.
+ *
+ * Surface flora (ids 65–74), placeable plain/dyed wool blocks (ids 75–86),
+ * flower and dye items, and dyed armour ride schema 8 without a bump: they
+ * only add new block/item ids and an optional 4th string element (`dye` hex
+ * colour) on an armour stack record (where a packed chest keeps an array).
+ * Older saves hold none of them and read exactly as they did.
  */
 export const SAVE_KEY = 'voxelcraft:world:v7';
 export const LEGACY_SAVE_KEYS = [
@@ -422,11 +428,11 @@ function serializeBlockEntities() {
       row.push(slot ? slot.id : null, slot ? slot.count : null);
     }
     if (state.kind !== 'furnace') {
-      // The pairs above know nothing of wear or of a packed chest's slots, so
-      // any slot that carries either is written again in full, by index.
+      // The pairs above know nothing of wear, packed chests or armour dye, so
+      // any slot that carries one is written again in full, by index.
       const full = {};
       state.slots.forEach((slot, i) => {
-        if (slot && (slot.dur != null || slot.contents)) full[i] = stackRecord(slot);
+        if (slot && (slot.dur != null || slot.contents || slot.dye)) full[i] = stackRecord(slot);
       });
       if (Object.keys(full).length) row.push(full);
       chests.push(row);
@@ -630,12 +636,16 @@ export function applySavedBlockEntities(world, save) {
 
 /**
  * A saved stack as a compact record: [id, count] plus durability if it has any,
- * and a packed chest's slots, each a record of its own, as a fourth element.
+ * and as a fourth element either a packed chest's slots (array) or an armour
+ * piece's dye colour (hex string).
  */
 function stackRecord(stack) {
   if (!stack) return null;
   if (stack.contents) {
     return [stack.id, stack.count, stack.dur ?? null, stack.contents.map(stackRecord)];
+  }
+  if (stack.dye) {
+    return [stack.id, stack.count, stack.dur ?? null, stack.dye];
   }
   return stack.dur == null
     ? [stack.id, stack.count]
@@ -655,6 +665,9 @@ export function stackFromRecord(record) {
   if (def.packs === 'chest' && Array.isArray(record[3])) {
     stack.contents = new Array(CHEST_SLOTS).fill(null);
     for (let i = 0; i < CHEST_SLOTS; i++) stack.contents[i] = stackFromRecord(record[3][i]);
+  } else if (def.kind === 'armor' && typeof record[3] === 'string' &&
+      /^#[0-9a-f]{6}$/i.test(record[3])) {
+    stack.dye = record[3].toLowerCase();
   }
   return stack;
 }

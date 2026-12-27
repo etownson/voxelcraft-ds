@@ -58,16 +58,8 @@ const TERRAIN_VERTEX_SHADER = `
     #endif
 
     #ifdef CUTOUT
-      // Gentle travelling breeze for foliage, crops and wild flora (aExtra.y > 0).
-      // Purely decorative surface flora carries aExtra.y >= 1.5 so Classic mode
-      // culls it cleanly without remeshing any chunk.
-      float rawWind = aExtra.y;
-      bool isDecor = rawWind >= 1.5;
-      if (isDecor && uEnhanced < 0.5) {
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        return;
-      }
-      float windAmt = isDecor ? max(rawWind - 2.0, 0.0) : rawWind;
+      // Gentle travelling breeze for foliage, crops, grass and flowers in High mode.
+      float windAmt = aExtra.y;
       if (uEnhanced > 0.5 && windAmt > 0.001) {
         float phase = worldPos.x * 0.42 + worldPos.z * 0.37 + worldPos.y * 0.25;
         float gust = sin(uTime * 1.65 + phase) + 0.45 * sin(uTime * 3.1 - phase * 1.4);
@@ -195,8 +187,8 @@ const TERRAIN_FRAGMENT_SHADER = `
     float backBounce = max(-sunDot, 0.0);
 
     // Separate sky light (warm sunlight / cool twilight-moonlight) from warm
-    // firelight (torches, lava, lit furnace) and deep indigo cave shadow floor.
-    vec3 caveFloor = vec3(0.022, 0.032, 0.056);
+    // firelight (torches, lava, lit furnace) and cool slate cave shadow floor.
+    vec3 caveFloor = vec3(0.055, 0.060, 0.072);
     float sunStrength = smoothstep(0.08, 0.55, uDay);
     vec3 skyDirect = uSkyLightColor * (0.76 + sunFace * 0.42 * sunStrength);
     vec3 skyBounce = uAmbientColor * (0.32 + backBounce * 0.18 + max(N.y, 0.0) * 0.16);
@@ -214,8 +206,8 @@ const TERRAIN_FRAGMENT_SHADER = `
     // Self-luminous glow for lava, torch flames, lit beacons, lit furnace mouths and runes.
     float emissive = vExtra.x;
     if (emissive > 0.001) {
-      color = max(color, albedo * (0.85 + emissive * 0.85));
-      color += albedo * emissive * 0.35;
+      color = max(color, albedo * (emissive * 1.45));
+      color += albedo * (emissive * emissive * 0.55);
     }
 
     float outAlpha = texel.a * uOpacity;
@@ -244,24 +236,28 @@ const TERRAIN_FRAGMENT_SHADER = `
 
       // Turquoise tint shift and subtle foamy shimmer near shallow edges/crests.
       float foam = smoothstep(0.72, 1.0, abs(w1 * w2)) * 0.14 * max(N.y, 0.0);
-      color = mix(color, skyRefl * (0.45 + 0.55 * vSky), fresnel * 0.62 * (1.0 - uUnderwater));
+      color = mix(color, skyRefl * (0.08 + 0.92 * vSky), fresnel * 0.62 * (1.0 - uUnderwater));
       color += uSunColor * sunSpec * (0.95 + 0.65 * uSunset) * vSky;
       color += vec3(0.62, 0.78, 1.0) * moonSpec * 0.48 * vSky;
       color += vec3(0.82, 0.94, 0.98) * foam * (0.25 + 0.75 * uDay) * vSky;
       outAlpha = clamp(mix(uOpacity * 0.88, 0.96, fresnel * 0.65), 0.55, 0.96);
     #endif
 
-    // Aerial perspective: distance fog + subtle low-altitude valley mist + Mie sun scatter.
+    // Aerial perspective: distance fog + open-air valley mist + Mie sun scatter.
+    // Sky mist and sun scatter are gated by sky exposure so underground caves
+    // keep their true stone colours instead of picking up sky/sunset haze.
     float dryMask = (1.0 - uUnderwater) * (1.0 - uInLava);
+    float skyExposure = smoothstep(0.05, 0.45, vSky);
     float distFog = smoothstep(uFogNear, uFogFar, vFogDepth);
     float valleyBand = exp(-max(vWorldPos.y - 44.0, 0.0) * 0.065);
     float valleyMist = valleyBand * smoothstep(22.0, uFogFar * 0.92, vFogDepth)
-      * (0.18 + 0.28 * uSunset) * dryMask;
+      * (0.18 + 0.28 * uSunset) * dryMask * skyExposure;
     float fogFactor = clamp(distFog + valleyMist * (1.0 - distFog), 0.0, 1.0);
 
     float sunView = max(dot(viewDir, sunDir), 0.0);
-    float mie = pow(sunView, 5.0) * (0.22 + 0.58 * uSunset) * smoothstep(0.05, 0.4, uDay) * dryMask;
-    vec3 scatterFog = uFogColor + uSunColor * mie * 0.55;
+    float mie = pow(sunView, 5.0) * (0.22 + 0.58 * uSunset) * smoothstep(0.05, 0.4, uDay) * dryMask * skyExposure;
+    vec3 caveFog = vec3(0.014, 0.018, 0.028);
+    vec3 scatterFog = mix(uFogColor, mix(caveFog, uFogColor + uSunColor * mie * 0.55, skyExposure), dryMask);
     color = mix(color, scatterFog, fogFactor);
 
     // Filmic tone mapping for rich, non-clipped highlights and deep atmospheric contrast.
@@ -415,7 +411,7 @@ function createTerrainMaterial(options = {}) {
       uEnhanced: { value: 1 },
       uSkyLightColor: { value: new THREE.Color(0xfff9ee) },
       uAmbientColor: { value: new THREE.Color(0x6d8eb8) },
-      uBlockLightColor: { value: new THREE.Color(0xffb562) },
+      uBlockLightColor: { value: new THREE.Color(0xfff0dc) },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uSunColor: { value: new THREE.Color(0xfff1c8) },
       uSunset: { value: 0 },

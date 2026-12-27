@@ -76,7 +76,9 @@ export function enchantSlot(state) {
   if (!offer.ready || !spendEssence(offer.cost)) return { ...offer, done: false };
   const stack = state.slots[0];
   const id = offer.action === 'enchant' ? enchantedIdFor(stack.id) : stack.id;
-  state.slots[0] = freshStack(id, stack.count);
+  const fresh = freshStack(id, stack.count);
+  if (stack.dye) fresh.dye = stack.dye;
+  state.slots[0] = fresh;
   markWorldDirty();
   return { ...offer, done: true };
 }

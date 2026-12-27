@@ -197,6 +197,13 @@ export const TREE_SALT = 0x51ED270B;
 export const ORE_SALT_COAL = 0xC0A1;
 export const ORE_SALT_IRON = 0x1F0E;
 export const ORE_SALT_DIAMOND = 0xD1A40;
+export const FLORA_SALT = 0xF10AA711;
+
+/**
+ * Chance that breaking short grass or a fern yields wheat seeds: one in eight,
+ * Minecraft's own drop rate. Grass-topped dirt blocks no longer drop seeds.
+ */
+export const SEED_DROP_CHANCE = 0.125;
 
 /**
  * Chance that a broken leaf block gives up the apple sitting in it. Minecraft's
@@ -324,7 +331,18 @@ export const B = Object.freeze({
   // and the chest ride theirs.
   ENCHANTING_TABLE: 63,
   // TNT, which a torch lights and a blast sets off in turn (see tnt.js).
-  TNT: 64
+  TNT: 64,
+  // Surface flora: real blocks rendered in both High and Classic graphics.
+  // Short grass and ferns drop wheat seeds when broken; dead bushes drop
+  // sticks; flowers are gathered whole and turned into dyes.
+  SHORT_GRASS: 65, FERN: 66, DEAD_BUSH: 67,
+  DANDELION: 68, POPPY: 69, CORNFLOWER: 70, OXEYE_DAISY: 71,
+  ORANGE_TULIP: 72, PINK_TULIP: 73, ALLIUM: 74,
+  // Placeable wool blocks: plain white wool (dropped by sheep) and eleven
+  // dyed colours crafted from wool and dye.
+  WOOL: 75, RED_WOOL: 76, ORANGE_WOOL: 77, YELLOW_WOOL: 78,
+  LIME_WOOL: 79, GREEN_WOOL: 80, CYAN_WOOL: 81, LIGHT_BLUE_WOOL: 82,
+  BLUE_WOOL: 83, PURPLE_WOOL: 84, PINK_WOOL: 85, BLACK_WOOL: 86
 });
 
 /* ---------- Beacons and the walk out from SP0 ---------- */

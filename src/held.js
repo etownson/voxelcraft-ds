@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { atlasTexture, tileRect } from './atlas.js';
 import { BLOCKS, ITEMS } from './blocks.js';
 import { SPRINT_SPEED, clamp } from './config.js';
-import { ITEM_ICONS } from './icons.js';
+import { iconForItem } from './icons.js';
 import { FACES, FACE_CORNERS } from './mesh.js';
 import { camera } from './render.js';
 
@@ -109,10 +109,11 @@ const heldIconMaterialCache = new Map();
 const heldIconGeometry = new THREE.PlaneGeometry(0.46, 0.46);
 const heldArmGeometry = new THREE.BoxGeometry(0.16, 0.16, 0.54);
 
-function heldIconMaterial(itemId) {
-  let material = heldIconMaterialCache.get(itemId);
+function heldIconMaterial(itemId, dye = null) {
+  const key = dye ? itemId + ':' + dye : itemId;
+  let material = heldIconMaterialCache.get(key);
   if (material) return material;
-  const icon = ITEM_ICONS.get(itemId);
+  const icon = iconForItem(itemId, dye);
   if (!icon) return null;
   const texture = new THREE.CanvasTexture(icon.canvas);
   texture.magFilter = THREE.NearestFilter;
@@ -128,7 +129,7 @@ function heldIconMaterial(itemId) {
     depthWrite: false,
     fog: false
   });
-  heldIconMaterialCache.set(itemId, material);
+  heldIconMaterialCache.set(key, material);
   return material;
 }
 
@@ -174,7 +175,7 @@ function addHeldArm() {
 }
 
 function updateHeldItemModel(stack) {
-  const key = stack ? stack.id : 'hand';
+  const key = stack ? (stack.dye ? stack.id + ':' + stack.dye : stack.id) : 'hand';
   if (key === heldModelKey) return;
   heldModelKey = key;
   activeHeldIconMat = null;
@@ -191,7 +192,7 @@ function updateHeldItemModel(stack) {
 
   if (item.kind === 'block') {
     const block = BLOCKS[item.blockId];
-    if (block.key !== 'torch' && !block.door && !block.bed && !block.ladder) {
+    if (block.key !== 'torch' && !block.door && !block.bed && !block.ladder && !block.flora) {
       const mesh = new THREE.Mesh(
         buildItemCubeGeometry(block),
         block.cutout ? heldCutoutMaterial : heldCubeMaterial
@@ -206,7 +207,7 @@ function updateHeldItemModel(stack) {
     }
   }
 
-  const material = heldIconMaterial(stack.id);
+  const material = heldIconMaterial(stack.id, stack.dye || null);
   if (!material) return;
   activeHeldIconMat = material;
   const icon = new THREE.Mesh(heldIconGeometry, material);

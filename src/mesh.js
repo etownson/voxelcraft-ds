@@ -11,8 +11,8 @@ import * as THREE from 'three';
 import { TILES, tileRect } from './atlas.js';
 import { BLOCKS, fluidSurfaceHeight, isFluid, isLava, isWater } from './blocks.js';
 import {
-  B, CHUNK_SIZE, LADDER_PLANK, TORCH_HEIGHT, WALL_TORCH_FOOT, WALL_TORCH_LEAN, WALL_TORCH_RISE,
-  WATER_CORNER_CELLS, WORLD_HEIGHT, WORLD_SEED, blockIndex, clamp, lerp
+  B, CHUNK_SIZE, FLORA_SALT, LADDER_PLANK, TORCH_HEIGHT, WALL_TORCH_FOOT, WALL_TORCH_LEAN,
+  WALL_TORCH_RISE, WATER_CORNER_CELLS, WORLD_HEIGHT, WORLD_SEED, blockIndex, clamp, lerp
 } from './config.js';
 import { hash3i } from './noise.js';
 import { cutoutMaterial, opaqueMaterial, waterMaterial } from './render.js';
@@ -90,60 +90,37 @@ function waterTint(temp, humid) {
   return [clamp(r, 0.78, 1.08), clamp(g, 0.88, 1.14), clamp(b, 0.92, 1.12)];
 }
 
-/** Purely visual swaying tufts and wildflowers on open turf/desert ground. */
-function appendDecorFlora(builder, world, x, y, z, wx, wz, groundId, temp, humid) {
-  const above = world.getBlock(wx, y + 1, wz);
-  if (above !== B.AIR) return;
-  const h = hash3i(wx, y, wz, (WORLD_SEED ^ 0xF10AA711) >>> 0);
-  const roll = (h & 0xffff) / 65536;
+/**
+ * Crossed-quad geometry for real grass, fern, dead-bush and flower blocks.
+ * Drawn in both High and Classic graphics modes; in High mode foliage-tinted
+ * plants inherit continuous biome colour and tips sway gently in the breeze.
+ */
+function appendFloraQuads(builder, world, x, y, z, wx, wz, block, climate) {
+  const rect = tileRect(block.tileSide);
+  const sky = skyBrightness(world.getSkyLight(wx, y, wz));
+  const blockLight = blockBrightness(world.getBlockLight(wx, y, wz));
+  const h = hash3i(wx, y, wz, (WORLD_SEED ^ FLORA_SALT) >>> 0);
 
-  let tileIndex = -1;
   let tint = WHITE_TINT;
-  let height = 0.62;
-  if (groundId === B.GRASS) {
-    const density = humid > 0.08 ? 0.24 : (humid < -0.04 ? 0.11 : 0.17);
-    if (roll > density) return;
-    const pick = ((h >>> 16) & 255) / 256;
-    const fTint = foliageTint(temp, humid, y);
-    if (humid > 0.08 && pick < 0.34) {
-      tileIndex = TILES.wild_fern;
-      tint = fTint;
-      height = 0.72;
-    } else if (pick < 0.78) {
-      tileIndex = TILES.wild_grass;
-      tint = fTint;
-      height = 0.56 + ((h >>> 24) & 7) * 0.032;
-    } else if (pick < 0.91) {
-      tileIndex = TILES.wild_flower_gold;
-      tint = WHITE_TINT;
-      height = 0.68;
-    } else {
-      tileIndex = TILES.wild_flower_blue;
-      tint = WHITE_TINT;
-      height = 0.68;
-    }
-  } else if (groundId === B.SAND && temp > 0.1 && humid < -0.05 && y > 50) {
-    if (roll > 0.035) return;
-    tileIndex = TILES.desert_tuft;
-    tint = WHITE_TINT;
-    height = 0.58;
-  } else {
-    return;
+  if (block.foliageTinted) {
+    const [temp, humid] = sampleClimateAt(climate, x, z);
+    tint = foliageTint(temp, humid, y - 1);
   }
 
-  const rect = tileRect(tileIndex);
-  const sky = skyBrightness(world.getSkyLight(wx, y + 1, wz));
-  const blockLight = blockBrightness(world.getBlockLight(wx, y + 1, wz));
-  const ox = (((h >>> 8) & 15) / 15 - 0.5) * 0.22;
-  const oz = (((h >>> 12) & 15) / 15 - 0.5) * 0.22;
+  let height = 0.74;
+  if (block.id === B.SHORT_GRASS) height = 0.62 + ((h >>> 24) & 7) * 0.03;
+  else if (block.id === B.FERN) height = 0.76;
+  else if (block.id === B.DEAD_BUSH) height = 0.62;
+
+  const ox = (((h >>> 8) & 15) / 15 - 0.5) * 0.2;
+  const oz = (((h >>> 12) & 15) / 15 - 0.5) * 0.2;
   const cx = x + 0.5 + ox;
   const cz = z + 0.5 + oz;
-  const r = 0.32;
-  const y0 = y + 1;
+  const r = 0.34;
+  const y0 = y;
   const y1 = y0 + height;
-  const shades = [0.68, 0.68, 0.94, 0.94];
-  // aExtra.y >= 1.5 marks purely decorative flora (2.0 anchored root, 2.85 swaying tip).
-  const extra = [[0, 2.0], [0, 2.0], [0, 2.85], [0, 2.85]];
+  const shades = [0.76, 0.76, 0.98, 0.98];
+  const extra = [[0, 0], [0, 0], [0, 0.85], [0, 0.85]];
   builder.quad([
     [cx - r, y0, cz - r], [cx + r, y0, cz + r],
     [cx + r, y1, cz + r], [cx - r, y1, cz - r]
@@ -255,6 +232,10 @@ export function buildChunkMesh(world, chunk) {
           appendCropQuads(cutout, world, x, y, z, wx, wz, block);
           continue;
         }
+        if (block.flora) {
+          appendFloraQuads(cutout, world, x, y, z, wx, wz, block, climate);
+          continue;
+        }
         if (block.door) {
           appendDoorPanel(cutout, world, x, y, z, wx, wz, block);
           continue;
@@ -275,12 +256,9 @@ export function buildChunkMesh(world, chunk) {
         let colTemp = 0;
         let colHumid = 0;
         let hasClimate = false;
-        if (id === B.GRASS || id === B.LEAVES || id === B.SAND) {
+        if (id === B.GRASS || id === B.LEAVES) {
           [colTemp, colHumid] = sampleClimateAt(climate, x, z);
           hasClimate = true;
-        }
-        if (hasClimate && (id === B.GRASS || id === B.SAND)) {
-          appendDecorFlora(cutout, world, x, y, z, wx, wz, id, colTemp, colHumid);
         }
 
         for (const face of FACES) {

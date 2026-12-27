@@ -20,7 +20,9 @@
  * layer raises it.
  */
 
-import { ARMOR_MATERIALS, ARMOR_PIECES } from './blocks.js';
+import {
+  ARMOR_MATERIALS, ARMOR_PIECES, DYE_COLORS, FLOWERS, ITEMS, blendDyeColors, makeStack
+} from './blocks.js';
 
 export const CRAFT2_SIZE = 2;
 export const CRAFT3_SIZE = 3;
@@ -269,6 +271,52 @@ for (const [tier, stats] of Object.entries(ARMOR_MATERIALS)) {
   }
 }
 
+// Flowers turned into dyes, charcoal into black dye, secondary dye blends,
+// and dyed wool blocks. All fit in the 2x2 pocket grid and arrive with
+// beacon 1 alongside the bed and the survival kit.
+for (const flower of FLOWERS) {
+  RECIPES.push({
+    id: 'dye_from_' + flower.key,
+    shapeless: [flower.key],
+    unlockedBy: 1,
+    result: { id: flower.dye, count: 1 }
+  });
+}
+RECIPES.push({
+  id: 'dye_from_charcoal',
+  shapeless: ['charcoal'],
+  unlockedBy: 1,
+  result: { id: 'black_dye', count: 1 }
+});
+
+const DYE_MIXES = [
+  ['orange_dye', ['red_dye', 'yellow_dye']],
+  ['pink_dye', ['red_dye', 'white_dye']],
+  ['purple_dye', ['red_dye', 'blue_dye']],
+  ['green_dye', ['yellow_dye', 'blue_dye']],
+  ['cyan_dye', ['blue_dye', 'green_dye']],
+  ['light_blue_dye', ['blue_dye', 'white_dye']],
+  ['lime_dye', ['green_dye', 'white_dye']]
+];
+for (const [out, pair] of DYE_MIXES) {
+  RECIPES.push({
+    id: 'mix_' + out,
+    shapeless: pair,
+    unlockedBy: 1,
+    result: { id: out, count: 2 }
+  });
+}
+
+for (const c of DYE_COLORS) {
+  if (c.key === 'white') continue;
+  RECIPES.push({
+    id: c.woolId,
+    shapeless: ['wool', c.key + '_dye'],
+    unlockedBy: 1,
+    result: { id: c.woolId, count: 1 }
+  });
+}
+
 /* ---------- What the beacons have transmitted ---------- */
 
 /* How many beacon activations' worth of recipes the walker holds. A new world
@@ -397,6 +445,84 @@ function gridBounds(grid, size) {
   };
 }
 
+/**
+ * Dynamic crafting rules that don't belong as hundreds of static rows:
+ * - re-dyeing any wool block with any dye (including bleaching back to white wool);
+ * - dyeing any armour piece (leather, iron or diamond, plain or enchanted) with
+ *   one or more dyes, blending multiple dyes and keeping durability intact;
+ * - washing a dyed armour piece clean with a water bucket.
+ */
+function matchDynamicRecipe(grid) {
+  if (beaconsTransmitted < 1) return null;
+  const filled = [];
+  for (const slot of grid) {
+    if (slot) filled.push(slot);
+  }
+  if (filled.length < 2) return null;
+
+  // Re-dyeing a dyed wool block (or bleaching it back to plain white wool).
+  if (filled.length === 2) {
+    const a = ITEMS.get(filled[0].id);
+    const b = ITEMS.get(filled[1].id);
+    if (a && b) {
+      const woolItem = a.wool ? a : (b.wool ? b : null);
+      const dyeItem = a.kind === 'dye' ? a : (b.kind === 'dye' ? b : null);
+      if (woolItem && dyeItem && dyeItem.woolId && dyeItem.woolId !== woolItem.id) {
+        return {
+          id: 'redye_' + dyeItem.woolId,
+          dynamic: true,
+          unlockedBy: 1,
+          result: { id: dyeItem.woolId, count: 1 }
+        };
+      }
+    }
+  }
+
+  // Washing dyed armour with a water bucket restores its undyed look.
+  if (filled.length === 2) {
+    const a = ITEMS.get(filled[0].id);
+    const b = ITEMS.get(filled[1].id);
+    if (a && b) {
+      const armorSlot = a.kind === 'armor' ? filled[0] : (b.kind === 'armor' ? filled[1] : null);
+      const bucketSlot = filled[0].id === 'water_bucket' ? filled[0]
+        : (filled[1].id === 'water_bucket' ? filled[1] : null);
+      if (armorSlot && armorSlot.dye && bucketSlot) {
+        return {
+          id: 'wash_armor',
+          dynamic: true,
+          washArmor: true,
+          unlockedBy: 1,
+          result: makeStack(armorSlot.id, 1, armorSlot.dur)
+        };
+      }
+    }
+  }
+
+  // Dyeing any armour piece with one or more dyes in the grid.
+  let armorSlot = null;
+  const dyeHexes = [];
+  for (const slot of filled) {
+    const def = ITEMS.get(slot.id);
+    if (!def) return null;
+    if (def.kind === 'armor') {
+      if (armorSlot) return null;
+      armorSlot = slot;
+    } else if (def.kind === 'dye') {
+      dyeHexes.push(def.dyeColor);
+    } else {
+      return null;
+    }
+  }
+  if (!armorSlot || dyeHexes.length === 0) return null;
+  const dye = blendDyeColors(dyeHexes);
+  return {
+    id: 'dye_armor',
+    dynamic: true,
+    unlockedBy: 1,
+    result: makeStack(armorSlot.id, 1, armorSlot.dur, undefined, dye)
+  };
+}
+
 /** Return the first recipe matching the grid, or null. */
 export function matchRecipe(grid, size) {
   const bounds = gridBounds(grid, size);
@@ -407,15 +533,21 @@ export function matchRecipe(grid, size) {
     // the grid holds, an unreceived recipe is simply not one of the answers.
     if (!recipeReceived(recipe)) continue;
     if (recipe.shapeless) {
-      const counts = new Map();
+      const slotCounts = new Map();
+      let occupied = 0;
       for (const slot of grid) {
         if (!slot) continue;
-        counts.set(slot.id, (counts.get(slot.id) || 0) + slot.count);
+        occupied++;
+        slotCounts.set(slot.id, (slotCounts.get(slot.id) || 0) + 1);
       }
-      if (counts.size !== recipe.shapeless.length) continue;
-      let matches = true;
+      if (occupied !== recipe.shapeless.length) continue;
+      const needed = new Map();
       for (const itemId of recipe.shapeless) {
-        if (!counts.get(itemId)) {
+        needed.set(itemId, (needed.get(itemId) || 0) + 1);
+      }
+      let matches = needed.size === slotCounts.size;
+      for (const [itemId, need] of needed) {
+        if (slotCounts.get(itemId) !== need) {
           matches = false;
           break;
         }
@@ -448,13 +580,17 @@ export function matchRecipe(grid, size) {
     if (matches) return recipe;
   }
 
-  return null;
+  return matchDynamicRecipe(grid);
 }
 
-export function consumeCraftIngredients(grid) {
+export function consumeCraftIngredients(grid, recipe = null) {
   for (let i = 0; i < grid.length; i++) {
     const slot = grid[i];
     if (!slot) continue;
+    if (recipe && recipe.washArmor && slot.id === 'water_bucket') {
+      grid[i] = makeStack('bucket', 1);
+      continue;
+    }
     slot.count -= 1;
     if (slot.count <= 0) grid[i] = null;
   }

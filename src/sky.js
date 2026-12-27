@@ -65,15 +65,17 @@ const CLASSIC_NIGHT_ZENITH = new THREE.Color(0x050a1a);
 const CLASSIC_NIGHT_HORIZON = new THREE.Color(0x0c1730);
 
 // Coloured terrain light temperatures: warm ivory sun, golden twilight, cool moon.
+// Three.js linearises sRGB hex colours into linear working space, so light tints
+// stay restrained to preserve true voxel stone and dirt hues under ACES tone mapping.
 const SKY_LIGHT_DAY = new THREE.Color(0xfff7e6);
-const SKY_LIGHT_SUNSET = new THREE.Color(0xffa45b);
+const SKY_LIGHT_SUNSET = new THREE.Color(0xffd2a6);
 const SKY_LIGHT_NIGHT = new THREE.Color(0x253864);
 
 const AMBIENT_DAY = new THREE.Color(0x6388ba);
 const AMBIENT_SUNSET = new THREE.Color(0x6f5578);
 const AMBIENT_NIGHT = new THREE.Color(0x0d1833);
 
-const BLOCK_LIGHT_BASE = new THREE.Color(0xffb45c);
+const BLOCK_LIGHT_BASE = new THREE.Color(0xfff0dc);
 const SUN_COLOR_DAY = new THREE.Color(0xfff1cc);
 const SUN_COLOR_SUNSET = new THREE.Color(0xff7e33);
 

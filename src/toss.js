@@ -31,7 +31,8 @@ export function tossStack(stack) {
     eye.x + direction.x * 0.3, eye.y - 0.3, eye.z + direction.z * 0.3,
     player.vel.x + direction.x * TOSS_SPEED,
     direction.y * TOSS_SPEED + TOSS_LIFT,
-    player.vel.z + direction.z * TOSS_SPEED
+    player.vel.z + direction.z * TOSS_SPEED,
+    stack.dye
   );
 }
 
@@ -43,7 +44,7 @@ export function tossFromHand(all = false) {
   const held = getSelectedStack();
   if (!held || player.dead) return false;
   const count = all ? held.count : 1;
-  const thrown = makeStack(held.id, count, held.dur, held.contents);
+  const thrown = makeStack(held.id, count, held.dur, held.contents, held.dye);
   consumeSelectedItem(count);
   tossStack(thrown);
   return true;

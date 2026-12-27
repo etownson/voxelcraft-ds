@@ -1255,9 +1255,9 @@ export function sightClear(from, to) {
   return clearLine(from.x, from.y, from.z, to.x, to.y, to.z);
 }
 
-/** What a mob's eyes pass through: open air, water, and the gaps in leaves. */
+/** What a mob's eyes pass through: open air, water, leaves and wild flora. */
 function sightPasses(id) {
-  return id === B.AIR || isWater(id) || id === B.LEAVES;
+  return id === B.AIR || isWater(id) || id === B.LEAVES || BLOCKS[id].flora;
 }
 
 /** A blast is stopped by anything solid, leaves included, as in Minecraft. */
@@ -1508,13 +1508,25 @@ export function explode(cx, cy, cz, options) {
   }
 
   if (edits.length) world.setBlocksBatch(edits);
-  // Torches just outside the crater whose wall or floor it took pop off, the
-  // same as when a pickaxe takes the block out from under them.
+  // Torches and surface flora just outside the crater whose support it took
+  // pop off, the same as when a pickaxe takes the block out from under them.
   for (const edit of edits) {
     for (const [tx, ty, tz] of world.torchesHeldBy(edit.x, edit.y, edit.z)) {
       if (world.getBlock(tx, ty, tz) !== B.TORCH) continue;
       world.setBlock(tx, ty, tz, B.AIR);
       drops.push({ id: 'torch', count: 1, x: tx + 0.5, y: ty + 0.3, z: tz + 0.5 });
+    }
+    for (const [fx, fy, fz, fid] of world.floraHeldBy(edit.x, edit.y, edit.z)) {
+      if (world.getBlock(fx, fy, fz) !== fid) continue;
+      world.setBlock(fx, fy, fz, B.AIR);
+      for (const drop of BLOCKS[fid].drops || []) {
+        if (drop.chance != null && Math.random() >= drop.chance) continue;
+        drops.push({
+          id: drop.item,
+          count: drop.min + Math.floor(Math.random() * (drop.max - drop.min + 1)),
+          x: fx + 0.5, y: fy + 0.3, z: fz + 0.5
+        });
+      }
     }
   }
   for (const drop of drops) {
@@ -2270,8 +2282,10 @@ function spawnHostileAtRandomColumn() {
   for (const y of candidateYs) {
     const floorId = world.getBlock(x, y, z);
     if (!BLOCKS[floorId].solid || BLOCKS[floorId].liquid) continue;
-    if (world.getBlock(x, y + 1, z) !== B.AIR) continue;
-    if (world.getBlock(x, y + 2, z) !== B.AIR) continue;
+    const head1 = world.getBlock(x, y + 1, z);
+    const head2 = world.getBlock(x, y + 2, z);
+    if (head1 !== B.AIR && !BLOCKS[head1].flora) continue;
+    if (head2 !== B.AIR && !BLOCKS[head2].flora) continue;
 
     const light = Math.max(
       world.getBlockLight(x, y + 1, z),
@@ -2351,8 +2365,10 @@ function rollChunkHerd(chunk) {
     const y = chunk.heightMap[lx + lz * CHUNK_SIZE];
 
     if (chunk.getBlock(lx, y, lz) !== B.GRASS) continue;
-    if (chunk.getBlock(lx, y + 1, lz) !== B.AIR) continue;
-    if (chunk.getBlock(lx, y + 2, lz) !== B.AIR) continue;
+    const above1 = chunk.getBlock(lx, y + 1, lz);
+    const above2 = chunk.getBlock(lx, y + 2, lz);
+    if (above1 !== B.AIR && !BLOCKS[above1].flora) continue;
+    if (above2 !== B.AIR && !BLOCKS[above2].flora) continue;
     if (Math.hypot(wx + 0.5 - walkerNow().pos.x, wz + 0.5 - walkerNow().pos.z) < 6) continue;
 
     spot = { x: wx + 0.5, y: y + 1, z: wz + 0.5 };

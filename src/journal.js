@@ -28,7 +28,7 @@ import {
   RECIPES, patternSize, receivedRecipes, recipeIngredients, recipeNeedsTable,
   recipesTransmitted
 } from './crafting.js';
-import { ITEM_ICONS } from './icons.js';
+import { iconForItem } from './icons.js';
 import { buildTransmissionColumn } from './transmissions.js';
 
 /* ---------- Pages ---------- */
@@ -68,13 +68,24 @@ function itemName(id) {
   return def ? def.name : id;
 }
 
-function iconEl(id, className = 'icon') {
+function iconEl(id, className = 'icon', dye = null) {
   const icon = document.createElement('span');
   icon.className = className;
-  const art = ITEM_ICONS.get(id);
+  const art = iconForItem(id, dye);
   if (art) icon.style.backgroundImage = 'url("' + art.url + '")';
   return icon;
 }
+
+const ARMOR_DYE_EXAMPLE = {
+  key: 'craft:dye_armor',
+  kind: 'dye_armor',
+  title: 'Dyed Armour',
+  result: { id: 'leather_chestplate', count: 1, dye: '#c8362e' },
+  variants: [{
+    shapeless: ['leather_chestplate', 'red_dye'],
+    result: { id: 'leather_chestplate', count: 1, dye: '#c8362e' }
+  }]
+};
 
 /**
  * The received recipes as shelf entries: one per thing made, carrying every
@@ -91,6 +102,9 @@ function craftingShelves() {
       entries.set(key, { key, kind: 'craft', result: recipe.result, variants: [] });
     }
     entries.get(key).variants.push(recipe);
+  }
+  if (recipesTransmitted() >= 2 && shelves.has(2)) {
+    shelves.get(2).set(ARMOR_DYE_EXAMPLE.key, ARMOR_DYE_EXAMPLE);
   }
   return [...shelves.entries()].sort((a, b) => a[0] - b[0])
     .map(([beacon, entries]) => ({ beacon, entries: [...entries.values()] }));
@@ -132,12 +146,12 @@ const variantAt = new Map();
 
 /* ---------- Drawing ---------- */
 
-function slotEl(id = null, count = 0, extraClass = '') {
+function slotEl(id = null, count = 0, extraClass = '', dye = null) {
   const slot = document.createElement('span');
   slot.className = 'slot book-slot' + (extraClass ? ' ' + extraClass : '');
   if (id) {
     slot.title = itemName(id);
-    slot.append(iconEl(id));
+    slot.append(iconEl(id, 'icon', dye));
     if (count > 1) {
       const badge = document.createElement('span');
       badge.className = 'count';
@@ -206,7 +220,7 @@ function paintDetail(detail, entry, onVariant) {
 
   const name = document.createElement('div');
   name.className = 'book-name';
-  name.textContent = itemName(entry.result.id) +
+  name.textContent = (entry.title || itemName(entry.result.id)) +
     (entry.result.count > 1 ? ' ×' + entry.result.count : '');
   detail.append(name);
 
@@ -237,12 +251,17 @@ function paintDetail(detail, entry, onVariant) {
   const at = Math.min(variantAt.get(entry.key) || 0, entry.variants.length - 1);
   const recipe = entry.variants[at];
   craft.append(craftGrid(recipe), arrowEl(),
-    slotEl(recipe.result.id, recipe.result.count, 'book-out'));
+    slotEl(recipe.result.id, recipe.result.count, 'book-out', recipe.result.dye || null));
   detail.append(craft);
 
-  detail.append(lineEl('book-where', recipe.shapeless
-    ? 'Any arrangement · pocket grid or table'
-    : recipeNeedsTable(recipe) ? 'Crafting table only' : 'Pocket grid or table'));
+  if (entry.kind === 'dye_armor') {
+    detail.append(lineEl('book-where',
+      'Any armour + 1 or more dyes · blends multiple dyes · wash with a water bucket'));
+  } else {
+    detail.append(lineEl('book-where', recipe.shapeless
+      ? 'Any arrangement · pocket grid or table'
+      : recipeNeedsTable(recipe) ? 'Crafting table only' : 'Pocket grid or table'));
+  }
   detail.append(lineEl('book-label', 'Needs'), needsList(recipeIngredients(recipe)));
 
   if (entry.variants.length > 1) {
@@ -315,9 +334,10 @@ function buildRecipePage() {
       card.className = 'book-card';
       card.dataset.nav = '';
       card.dataset.recipe = entry.key;
-      card.title = itemName(entry.result.id);
-      card.setAttribute('aria-label', itemName(entry.result.id));
-      card.append(iconEl(entry.result.id));
+      const label = entry.title || itemName(entry.result.id);
+      card.title = label;
+      card.setAttribute('aria-label', label);
+      card.append(iconEl(entry.result.id, 'icon', entry.result.dye || null));
       if (entry.result.count > 1) {
         const badge = document.createElement('span');
         badge.className = 'count';

@@ -30,7 +30,7 @@ import {
 import {
   ARMOR_BAR_SHIELDS, ARMOR_GLYPHS, ARMOR_PIECES, CHEST_SLOTS, ITEMS,
   armorDefenseScaled, isChestBlock, isEnchantable, isEnchanterBlock, isFurnaceBlock, makeStack,
-  mergeStackInto, packedSlotCount, stackDurability, stacksMergeable
+  mergeStackInto, packedSlotCount, stackDisplayName, stackDurability, stacksMergeable
 } from './blocks.js';
 import { markWorldDirty, world } from './chunks.js';
 import { AIR_BUBBLES, AIR_MAX, CHUNK_SIZE, HUNGER_MAX, clamp } from './config.js';
@@ -48,7 +48,7 @@ import {
 import { enchantOffer, enchantSlot } from './enchanting.js';
 import { essenceCount, grantEssence } from './essence.js';
 import { respawnPlayer } from './health.js';
-import { ITEM_ICONS } from './icons.js';
+import { ITEM_ICONS, iconForStack } from './icons.js';
 import {
   PAD_BUTTON, canvas, fallbackControls, gamepadState, gpAxis, menuOpen, overlayEl,
   padMenuDirection, padMenuRepeat, pressedKeys,
@@ -318,7 +318,7 @@ let toastTimer = 0;
 function stackTitle(stack) {
   if (!stack) return '';
   const item = ITEMS.get(stack.id);
-  let name = item ? item.name : stack.id;
+  let name = stackDisplayName(stack);
   if (item && item.needsCooking) name += ' — needs cooking in a furnace';
   const packed = packedSlotCount(stack);
   if (packed) name += ' — ' + packed + (packed === 1 ? ' stack' : ' stacks') + ' inside';
@@ -360,7 +360,7 @@ export function renderHotbar() {
     const count = hotbarCounts[i];
 
     if (stack) {
-      const itemIcon = ITEM_ICONS.get(stack.id);
+      const itemIcon = iconForStack(stack);
       icon.style.backgroundImage = itemIcon ? 'url("' + itemIcon.url + '")' : '';
       count.textContent = stack.count > 1 ? String(stack.count) : '';
       hotbarSlots[i].title = stackTitle(stack);
@@ -388,7 +388,7 @@ function createScreenSlot(container, index, stack, options = {}) {
   count.className = 'count';
 
   if (stack) {
-    const itemIcon = ITEM_ICONS.get(stack.id);
+    const itemIcon = iconForStack(stack);
     if (itemIcon) icon.style.backgroundImage = 'url("' + itemIcon.url + '")';
     if (stack.count > 1) count.textContent = String(stack.count);
     el.title = stackTitle(stack);
@@ -652,8 +652,7 @@ function buildCraftingColumn() {
     extraClass: 'result-slot' + (recipe ? ' has-result' : '')
   });
   if (recipe) {
-    const item = ITEMS.get(recipe.result.id);
-    resultEl.title = 'Craft ' + (item ? item.name : recipe.result.id);
+    resultEl.title = 'Craft ' + stackDisplayName(recipe.result);
   } else {
     resultEl.title = 'No recipe';
   }
@@ -663,8 +662,7 @@ function buildCraftingColumn() {
   const outputName = document.createElement('div');
   outputName.className = 'craft-output-name';
   if (recipe) {
-    const item = ITEMS.get(recipe.result.id);
-    outputName.textContent = (item ? item.name : recipe.result.id) +
+    outputName.textContent = stackDisplayName(recipe.result) +
       (recipe.result.count > 1 ? ' \u00d7 ' + recipe.result.count : '');
   } else {
     outputName.textContent = 'Add ingredients';
@@ -868,8 +866,7 @@ function pressEnchantButton() {
   const result = enchantSlot(state);
   if (result.done) {
     playEssenceSound();
-    const item = ITEMS.get(state.slots[0].id);
-    showToast((result.action === 'repair' ? 'Mended ' : '') + (item ? item.name : state.slots[0].id) +
+    showToast((result.action === 'repair' ? 'Mended ' : '') + stackDisplayName(state.slots[0]) +
       ' \u00b7 \u2212' + result.cost + ' Essence');
   } else {
     playUiClickSound();
@@ -1539,7 +1536,7 @@ function quickMoveStack(container, index) {
     if (activeScreen === 'enchanter') {
       const state = activeEnchanter();
       if (state && !state.slots[0] && isEnchantable(source.id)) {
-        state.slots[0] = makeStack(source.id, 1, source.dur, source.contents);
+        state.slots[0] = makeStack(source.id, 1, source.dur, source.contents, source.dye);
         source.count -= 1;
         if (source.count <= 0) sourceGrid[index] = null;
         markWorldDirty();
@@ -1602,7 +1599,7 @@ function handleScreenSlotClick(container, index, button, shift) {
     if (result && !held) {
       if (button === 2) {
         const take = Math.ceil(result.count / 2);
-        setCursorStack(makeStack(result.id, take, result.dur, result.contents));
+        setCursorStack(makeStack(result.id, take, result.dur, result.contents, result.dye));
         result.count -= take;
         if (result.count <= 0) grid[index] = null;
       } else {
@@ -1633,7 +1630,7 @@ function handleScreenSlotClick(container, index, button, shift) {
     // Right click: split a stack, or place a single item.
     if (held) {
       if (!slot) {
-        grid[index] = makeStack(held.id, 1, held.dur, held.contents);
+        grid[index] = makeStack(held.id, 1, held.dur, held.contents, held.dye);
         held.count -= 1;
       } else if (stacksMergeable(slot, held)) {
         const def = ITEMS.get(slot.id);
@@ -1645,7 +1642,7 @@ function handleScreenSlotClick(container, index, button, shift) {
       dropEmptyCursorStack();
     } else if (slot) {
       const take = Math.ceil(slot.count / 2);
-      setCursorStack(makeStack(slot.id, take, slot.dur, slot.contents));
+      setCursorStack(makeStack(slot.id, take, slot.dur, slot.contents, slot.dye));
       slot.count -= take;
       if (slot.count <= 0) grid[index] = null;
     }
@@ -1685,7 +1682,7 @@ export function updateCursorVisual() {
   }
 
   cursorStackEl.classList.remove('hidden');
-  const itemIcon = ITEM_ICONS.get(held.id);
+  const itemIcon = iconForStack(held);
   cursorIconEl.style.backgroundImage = itemIcon ? 'url("' + itemIcon.url + '")' : '';
   cursorCountEl.textContent = held.count > 1 ? String(held.count) : '';
   cursorStackEl.style.left = cursorX + 'px';
@@ -1798,7 +1795,7 @@ screenLayer.addEventListener('mousedown', (event) => {
   if (!held) return;
   event.preventDefault();
   if (event.button === 2) {
-    tossStack(makeStack(held.id, 1, held.dur, held.contents));
+    tossStack(makeStack(held.id, 1, held.dur, held.contents, held.dye));
     held.count -= 1;
     dropEmptyCursorStack();
   } else if (event.button === 0) {
@@ -1884,10 +1881,7 @@ export function selectHotbarSlot(index, announce = false) {
 
   if (announce) {
     const stack = inventory[currentSlot()];
-    if (stack) {
-      const item = ITEMS.get(stack.id);
-      showToast(item ? item.name : stack.id);
-    }
+    if (stack) showToast(stackDisplayName(stack));
   }
 }
 

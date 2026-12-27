@@ -17,7 +17,8 @@
 
 import { playToolBreakSound } from './audio.js';
 import {
-  ARMOR_SLOTS, ITEMS, armorDefenseScaled, consumeDurability, makeStack, stacksMergeable
+  ARMOR_SLOTS, ITEMS, armorDefenseScaled, consumeDurability, makeStack, stackDisplayName,
+  stacksMergeable
 } from './blocks.js';
 import { markWorldDirty } from './chunks.js';
 import { say } from './say.js';
@@ -154,11 +155,11 @@ export function inventoryHasRoom(itemId, count) {
   return false;
 }
 
-export function addItemToInventory(itemId, count, dur, contents) {
+export function addItemToInventory(itemId, count, dur, contents, dye) {
   const def = ITEMS.get(itemId);
   if (!def || count <= 0) return count;
   const maxStack = def.stack;
-  const probe = makeStack(itemId, count, dur, contents);
+  const probe = makeStack(itemId, count, dur, contents, dye);
   let remaining = count;
 
   for (let i = 0; i < INVENTORY_SIZE && remaining > 0; i++) {
@@ -172,7 +173,7 @@ export function addItemToInventory(itemId, count, dur, contents) {
   for (let i = 0; i < INVENTORY_SIZE && remaining > 0; i++) {
     if (inventory[i]) continue;
     const moved = Math.min(remaining, maxStack);
-    inventory[i] = makeStack(itemId, moved, dur, contents);
+    inventory[i] = makeStack(itemId, moved, dur, contents, dye);
     remaining -= moved;
   }
 
@@ -268,8 +269,7 @@ export function wearArmour(absorbed) {
   if (!consumeDurability(stack, cost)) return;
 
   armorSlots[index] = null;
-  const item = ITEMS.get(stack.id);
-  say((item ? item.name : 'Armour') + ' broke');
+  say((stackDisplayName(stack) || 'Armour') + ' broke');
   playToolBreakSound();
   paintArmorBar();
   markWorldDirty();

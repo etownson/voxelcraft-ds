@@ -398,6 +398,24 @@ export class World {
     return held;
   }
 
+  /**
+   * Any grass, fern, dead bush or flower standing on top of (gx, gy, gz) once
+   * that support cell is no longer solid (or no longer soil for soil plants).
+   */
+  floraHeldBy(gx, gy, gz) {
+    if (gy + 1 >= WORLD_HEIGHT) return [];
+    const aboveId = this.getBlock(gx, gy + 1, gz);
+    const above = BLOCKS[aboveId];
+    if (!above || !above.flora) return [];
+    const baseId = this.getBlock(gx, gy, gz);
+    if (above.plantableOn === 'soil') {
+      if (baseId === B.GRASS || baseId === B.DIRT || baseId === B.FARMLAND) return [];
+    } else if (BLOCKS[baseId].solid) {
+      return [];
+    }
+    return [[gx, gy + 1, gz, aboveId]];
+  }
+
   /** Furnace state at a position, creating an empty one if it is missing. */
   blockEntityAt(gx, gy, gz, kind = null) {
     const key = gx + ',' + gy + ',' + gz;
@@ -961,7 +979,7 @@ export class World {
   surfaceY(gx, gz) {
     for (let y = WORLD_HEIGHT - 1; y >= 0; y--) {
       const id = this.getBlock(gx, y, gz);
-      if (id !== B.AIR && !isWater(id) && id !== B.LEAVES) return y;
+      if (id !== B.AIR && !isWater(id) && id !== B.LEAVES && !BLOCKS[id].flora) return y;
     }
     return SEA_LEVEL;
   }

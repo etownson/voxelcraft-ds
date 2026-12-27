@@ -583,15 +583,15 @@ setBlockEntityView({
     for (const slot of slots) {
       if (!slot) continue;
       spawnItemDrop(
-        slot.id, slot.count, x + 0.5, y + 0.5, z + 0.5, true, slot.dur, slot.contents
+        slot.id, slot.count, x + 0.5, y + 0.5, z + 0.5, true, slot.dur, slot.contents, slot.dye
       );
     }
   }
 });
 
 /* Drops go into the pack, and the pack says how much did not fit. */
-setItemPickup((itemId, count, dur, contents) =>
-  addItemToInventory(itemId, count, dur, contents));
+setItemPickup((itemId, count, dur, contents, dye) =>
+  addItemToInventory(itemId, count, dur, contents, dye));
 
 /* A thrown stack is shared with the co-op room, and touching another
    player's asks them for it; with no room around, nobody is told. A full
@@ -737,11 +737,11 @@ setCoopView({
   // What does not fit goes back on the ground at this walker's feet, still
   // shared, so it is not lost to a pack that filled while the answer came.
   grantDrop: (stack) => {
-    const leftover = addItemToInventory(stack.id, stack.count, stack.dur, stack.contents);
+    const leftover = addItemToInventory(stack.id, stack.count, stack.dur, stack.contents, stack.dye);
     if (leftover < stack.count) playPickupSound();
     if (leftover > 0) {
       tossItemDrop(stack.id, leftover, stack.dur, stack.contents,
-        player.pos.x, player.pos.y + 0.5, player.pos.z, 0, 0, 0);
+        player.pos.x, player.pos.y + 0.5, player.pos.z, 0, 0, 0, stack.dye);
     }
   },
   essence: (amount, x, y, z) => spawnEssenceBurst(amount, x, y, z),
@@ -924,8 +924,8 @@ function heldFrame() {
     if (stack && stack.id === 'torch') blkLvl = Math.max(blkLvl, 0.88);
     const ls = skyLightingState();
     const r = clamp(Math.max(skyLvl * ls.skyColor.r, 0.16) + blkLvl * ls.blockColor.r * 0.72, 0.18, 1.12);
-    const g = clamp(Math.max(skyLvl * ls.skyColor.g, 0.18) + blkLvl * ls.blockColor.g * 0.62, 0.18, 1.08);
-    const b = clamp(Math.max(skyLvl * ls.skyColor.b, 0.22) + blkLvl * ls.blockColor.b * 0.48, 0.20, 1.08);
+    const g = clamp(Math.max(skyLvl * ls.skyColor.g, 0.18) + blkLvl * ls.blockColor.g * 0.72, 0.18, 1.08);
+    const b = clamp(Math.max(skyLvl * ls.skyColor.b, 0.22) + blkLvl * ls.blockColor.b * 0.72, 0.20, 1.08);
     lightColor = [r, g, b];
   }
   return {
@@ -1791,8 +1791,8 @@ window.__voxelcraft = {
   treeAt(x, z) {
     return treeAt(x, z);
   },
-  give(itemId, count = 1, dur) {
-    const leftover = addItemToInventory(itemId, count, dur);
+  give(itemId, count = 1, dur, dye) {
+    const leftover = addItemToInventory(itemId, count, dur, undefined, dye);
     renderHotbar();
     return { added: count - leftover, leftover };
   },
@@ -1821,7 +1821,12 @@ window.__voxelcraft = {
     const worn = {};
     armorSlots.forEach((stack, i) => {
       worn[ARMOR_SLOTS[i]] = stack
-        ? { id: stack.id, dur: stack.dur ?? null, max: ITEMS.get(stack.id).durability }
+        ? {
+            id: stack.id,
+            dur: stack.dur ?? null,
+            max: ITEMS.get(stack.id).durability,
+            ...(stack.dye ? { dye: stack.dye } : {})
+          }
         : null;
     });
     return { defense: armorDefense(), worn };
@@ -2078,7 +2083,8 @@ window.__voxelcraft = {
     return recipe ? {
       id: recipe.result.id,
       count: recipe.result.count,
-      recipe: recipe.id
+      recipe: recipe.id,
+      ...(recipe.result.dye ? { dye: recipe.result.dye } : {})
     } : null;
   },
   craft(kind = '2x2') {
@@ -2086,18 +2092,26 @@ window.__voxelcraft = {
     const size = kind === '3x3' ? CRAFT3_SIZE : CRAFT2_SIZE;
     const recipe = matchRecipe(grid, size);
     if (!recipe) return null;
-    const produced = freshStack(recipe.result.id, recipe.result.count);
-    consumeCraftIngredients(grid);
-    const leftover = addItemToInventory(produced.id, produced.count, produced.dur);
+    const produced = (recipe.result.dur != null || recipe.result.dye)
+      ? makeStack(recipe.result.id, recipe.result.count, recipe.result.dur, recipe.result.contents, recipe.result.dye)
+      : freshStack(recipe.result.id, recipe.result.count);
+    consumeCraftIngredients(grid, recipe);
+    const leftover = addItemToInventory(produced.id, produced.count, produced.dur, produced.contents, produced.dye);
     if (leftover > 0) {
       spawnItemDrop(
         produced.id, leftover,
-        player.pos.x, player.pos.y + 1.2, player.pos.z, false, produced.dur
+        player.pos.x, player.pos.y + 1.2, player.pos.z, false, produced.dur,
+        produced.contents, produced.dye
       );
     }
     renderHotbar();
     if (activeScreen) renderScreen();
-    return { id: produced.id, count: produced.count, recipe: recipe.id };
+    return {
+      id: produced.id,
+      count: produced.count,
+      recipe: recipe.id,
+      ...(produced.dye ? { dye: produced.dye } : {})
+    };
   },
   /** Crafts a received recipe straight from the pack, as the strip does. */
   autocraft(resultId, times = 1, kind = '3x3') {

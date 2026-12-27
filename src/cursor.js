@@ -19,7 +19,7 @@
  */
 
 import { playCraftSound } from './audio.js';
-import { ITEMS, freshStack, stacksMergeable } from './blocks.js';
+import { ITEMS, freshStack, makeStack, stacksMergeable } from './blocks.js';
 import {
   CRAFT2_SIZE, CRAFT3_SIZE, consumeCraftIngredients, craft2, craft3, matchRecipe
 } from './crafting.js';
@@ -89,14 +89,16 @@ export function craftCurrent(intoInventory = false) {
 
   const result = recipe.result;
   const def = ITEMS.get(result.id);
-  const produced = freshStack(result.id, result.count);
+  const produced = (result.dur != null || result.dye)
+    ? makeStack(result.id, result.count, result.dur, result.contents, result.dye)
+    : freshStack(result.id, result.count);
 
   if (intoInventory) {
     if (!inventoryHasRoom(result.id, result.count)) {
       cursorView.toast('Inventory full');
       return false;
     }
-    addItemToInventory(produced.id, produced.count, produced.dur);
+    addItemToInventory(produced.id, produced.count, produced.dur, produced.contents, produced.dye);
   } else if (cursorStack) {
     if (cursorStack.id !== produced.id || !stacksMergeable(cursorStack, produced)) {
       cursorView.toast('Clear the cursor to craft');
@@ -111,7 +113,7 @@ export function craftCurrent(intoInventory = false) {
     cursorStack = produced;
   }
 
-  consumeCraftIngredients(context.grid);
+  consumeCraftIngredients(context.grid, recipe);
   playCraftSound();
   paintPack();
   cursorView.paintCursor();
@@ -121,13 +123,13 @@ export function craftCurrent(intoInventory = false) {
 export function returnCursorStack() {
   if (!cursorStack) return;
   const leftover = addItemToInventory(
-    cursorStack.id, cursorStack.count, cursorStack.dur, cursorStack.contents
+    cursorStack.id, cursorStack.count, cursorStack.dur, cursorStack.contents, cursorStack.dye
   );
   if (leftover > 0) {
     spawnItemDrop(
       cursorStack.id, leftover,
       player.pos.x, player.pos.y + 1.2, player.pos.z, false, cursorStack.dur,
-      cursorStack.contents
+      cursorStack.contents, cursorStack.dye
     );
   }
   cursorStack = null;

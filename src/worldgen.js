@@ -7,10 +7,10 @@
  * column, and the chunk manager decides what to do with the answer.
  */
 
-import { isWater } from './blocks.js';
+import { BLOCKS, isWater } from './blocks.js';
 import {
   AQUIFER_BAND, AQUIFER_DRY_BELOW, AQUIFER_SCALE, AQUIFER_TABLES,
-  B, CHUNK_SIZE, LAVA_LEVEL, ORE_SALT_COAL, ORE_SALT_DIAMOND, ORE_SALT_IRON, SEA_LEVEL, TREE_MARGIN,
+  B, CHUNK_SIZE, FLORA_SALT, LAVA_LEVEL, ORE_SALT_COAL, ORE_SALT_DIAMOND, ORE_SALT_IRON, SEA_LEVEL, TREE_MARGIN,
   TREE_SALT, WATER_SIDES, WORLD_HEIGHT, WORLD_SEED, blockIndex, clamp, lerp, smoothstep
 } from './config.js';
 import {
@@ -436,10 +436,71 @@ function generateTrees(chunk) {
   }
 }
 
+const MEADOW_FLOWERS = [
+  B.DANDELION, B.POPPY, B.CORNFLOWER, B.OXEYE_DAISY,
+  B.ORANGE_TULIP, B.PINK_TULIP, B.ALLIUM
+];
+
+/**
+ * Populates untouched grassy and desert surfaces with real grass, fern,
+ * dead-bush and flower blocks. Runs after saved overrides so broken plants
+ * never regrow and player-placed terrain or beacon plinths stay clear.
+ */
+function generateFlora(chunk, overrides, temps, humids, rawHeights) {
+  const baseX = chunk.cx * CHUNK_SIZE;
+  const baseZ = chunk.cz * CHUNK_SIZE;
+  const blocks = chunk.blocks;
+  const salt = (WORLD_SEED ^ FLORA_SALT) >>> 0;
+
+  for (let z = 0; z < CHUNK_SIZE; z++) {
+    for (let x = 0; x < CHUNK_SIZE; x++) {
+      const colIdx = x + z * CHUNK_SIZE;
+      const y = rawHeights[colIdx];
+      if (y < 1 || y + 1 >= WORLD_HEIGHT) continue;
+
+      const groundIdx = blockIndex(x, y, z);
+      const aboveIdx = blockIndex(x, y + 1, z);
+      if (blocks[aboveIdx] !== B.AIR) continue;
+      if (overrides && (overrides.has(aboveIdx) || overrides.has(groundIdx))) continue;
+
+      const groundId = blocks[groundIdx];
+      const wx = baseX + x;
+      const wz = baseZ + z;
+      const temp = temps[colIdx];
+      const humid = humids[colIdx];
+      const h = hash3i(wx, y, wz, salt);
+      const roll = (h & 0xffff) / 65536;
+
+      if (groundId === B.GRASS) {
+        const density = humid > 0.08 ? 0.082 : (humid < -0.04 ? 0.041 : 0.066);
+        if (roll > density) continue;
+        const pick = ((h >>> 16) & 255) / 256;
+        if (humid > 0.08 && pick < 0.29) {
+          blocks[aboveIdx] = B.FERN;
+        } else if (pick < 0.866) {
+          blocks[aboveIdx] = B.SHORT_GRASS;
+        } else {
+          // Low-frequency patch field clusters same-species flowers into sparse
+          // natural pockets while keeping all seven dye flowers discoverable.
+          const patch = detailNoise.noise2(wx * 0.045 + 173, wz * 0.045 - 289);
+          const jitter = (((h >>> 24) & 255) / 256 - 0.5) * 0.24;
+          const t = clamp((patch + jitter + 0.55) / 1.1, 0, 0.9999);
+          blocks[aboveIdx] = MEADOW_FLOWERS[Math.floor(t * MEADOW_FLOWERS.length)];
+        }
+      } else if (groundId === B.SAND && temp > 0.1 && humid < -0.05 && y > SEA_LEVEL + 2) {
+        if (roll <= 0.035) blocks[aboveIdx] = B.DEAD_BUSH;
+      }
+    }
+  }
+}
+
 export function generateChunk(chunk, overrides) {
   const baseX = chunk.cx * CHUNK_SIZE;
   const baseZ = chunk.cz * CHUNK_SIZE;
   const blocks = chunk.blocks;
+  const temps = new Float32Array(CHUNK_SIZE * CHUNK_SIZE);
+  const humids = new Float32Array(CHUNK_SIZE * CHUNK_SIZE);
+  const rawHeights = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
 
   for (let z = 0; z < CHUNK_SIZE; z++) {
     for (let x = 0; x < CHUNK_SIZE; x++) {
@@ -447,7 +508,11 @@ export function generateChunk(chunk, overrides) {
       const wz = baseZ + z;
       const column = sampleColumn(wx, wz);
       const h = column.height;
-      chunk.heightMap[x + z * CHUNK_SIZE] = h;
+      const colIdx = x + z * CHUNK_SIZE;
+      chunk.heightMap[colIdx] = h;
+      temps[colIdx] = column.temp;
+      humids[colIdx] = column.humid;
+      rawHeights[colIdx] = h;
 
       const sandy = column.biome === 'desert' || column.biome === 'beach' ||
         column.biome === 'ocean' || h <= SEA_LEVEL + 1;
@@ -491,14 +556,18 @@ export function generateChunk(chunk, overrides) {
     }
   }
 
-  // Keep the height map useful after caves, trees, and edits.
+  // Surface flora grows only on untouched natural ground cells whose cell above
+  // is still unedited air.
+  generateFlora(chunk, overrides, temps, humids, rawHeights);
+
+  // Keep the height map useful after caves, trees, flora, and edits.
   for (let z = 0; z < CHUNK_SIZE; z++) {
     for (let x = 0; x < CHUNK_SIZE; x++) {
       let top = 0;
       for (let y = WORLD_HEIGHT - 1; y >= 0; y--) {
         const id = blocks[blockIndex(x, y, z)];
         if (id !== B.AIR && !isWater(id) &&
-            id !== B.LEAVES && id !== B.LOG) {
+            id !== B.LEAVES && id !== B.LOG && !BLOCKS[id].flora) {
           top = y;
           break;
         }

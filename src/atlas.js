@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { ATLAS_GRID, ATLAS_SIZE, ATLAS_TILE, clamp } from './config.js';
-import { BLOCKS } from './blocks.js';
+import { BLOCKS, DYE_COLORS } from './blocks.js';
 import { hashString, mulberry32 } from './noise.js';
 
 const TILE_ORDER = [
@@ -32,8 +32,11 @@ TILE_ORDER.push('lava', 'obsidian');
 TILE_ORDER.push('enchanting_top', 'enchanting_side');
 // TNT's three faces, last again.
 TILE_ORDER.push('tnt_top', 'tnt_side', 'tnt_bottom');
-// Purely visual surface flora, appended last so no existing tile index shifts.
+// Surface flora tiles, appended last so no existing tile index shifts.
 TILE_ORDER.push('wild_grass', 'wild_flower_gold', 'wild_flower_blue', 'wild_fern', 'desert_tuft');
+TILE_ORDER.push('flower_poppy', 'flower_oxeye_daisy', 'flower_orange_tulip', 'flower_pink_tulip', 'flower_allium');
+// Plain and dyed wool block tiles.
+for (const c of DYE_COLORS) TILE_ORDER.push(c.woolId);
 
 export const TILES = Object.create(null);
 TILE_ORDER.forEach((name, index) => { TILES[name] = index; });
@@ -1062,7 +1065,8 @@ function generateAtlas() {
     pixelNoise(paint, rand, [TNT_RED[0] - 30, TNT_RED[1] - 8, TNT_RED[2]], 8);
   };
 
-  // Purely visual meadow tufts, wildflowers, woodland ferns and desert sage.
+  // Surface flora: grass tufts, woodland ferns, desert dead bushes, and seven
+  // distinct wildflowers readable both in the world and as hotbar item icons.
   painters.wild_grass = (paint, rand) => {
     const base = [64, 118, 46];
     const mid = [88, 148, 58];
@@ -1080,25 +1084,150 @@ function generateAtlas() {
     }
   };
 
+  function paintFlowerStem(paint, rand, topY, leafY = 12, lean = 0) {
+    const stemDark = [48, 104, 38];
+    const stemMid = [68, 134, 52];
+    const leafHi = [96, 166, 66];
+    for (let y = topY; y < 16; y++) {
+      const x = y < leafY - 1 ? 7 + lean : 7;
+      paint(x, y, vary(rand, y > 13 ? stemDark : stemMid, 6));
+      if (y >= 11) paint(8, y, vary(rand, stemDark, 6));
+    }
+    paint(5, leafY, vary(rand, leafHi, 6));
+    paint(6, leafY, vary(rand, stemMid, 6));
+    paint(6, leafY + 1, vary(rand, stemDark, 6));
+    paint(9, leafY - 1, vary(rand, stemMid, 6));
+    paint(10, leafY - 1, vary(rand, leafHi, 6));
+    paint(9, leafY, vary(rand, stemDark, 6));
+  }
+
+  // Dandelion (yellow dye)
   painters.wild_flower_gold = (paint, rand) => {
-    painters.wild_grass(paint, rand);
-    for (const [fx, fy] of [[5, 5], [10, 4], [8, 7]]) {
-      paint(fx, fy, vary(rand, [255, 224, 96], 8));
-      paint(fx - 1, fy, vary(rand, [246, 186, 62], 8));
-      paint(fx + 1, fy, vary(rand, [246, 186, 62], 8));
-      paint(fx, fy - 1, vary(rand, [255, 236, 134], 8));
-      paint(fx, fy + 1, vary(rand, [232, 162, 48], 8));
+    paintFlowerStem(paint, rand, 9, 12, 0);
+    const outer = [244, 194, 42];
+    const inner = [255, 228, 92];
+    const core = [226, 152, 24];
+    for (let y = 5; y <= 9; y++) {
+      for (let x = 5; x <= 10; x++) {
+        if ((x === 5 || x === 10) && (y === 5 || y === 9)) continue;
+        const dist = Math.abs(x - 7.5) + Math.abs(y - 7);
+        const c = dist < 1.3 ? core : (dist < 2.6 ? inner : outer);
+        paint(x, y, vary(rand, c, 8));
+      }
+    }
+    paint(7, 4, vary(rand, inner, 6));
+    paint(8, 4, vary(rand, outer, 6));
+  };
+
+  // Cornflower (blue dye)
+  painters.wild_flower_blue = (paint, rand) => {
+    paintFlowerStem(paint, rand, 8, 12, 0);
+    const deep = [44, 82, 186];
+    const petal = [76, 132, 232];
+    const hi = [132, 184, 250];
+    const center = [28, 44, 118];
+    const petals = [
+      [5, 5], [7, 4], [8, 4], [10, 5],
+      [4, 7], [5, 6], [6, 5], [9, 5], [10, 6], [11, 7],
+      [5, 8], [6, 8], [9, 8], [10, 8], [7, 9], [8, 9]
+    ];
+    for (const [x, y] of petals) {
+      paint(x, y, vary(rand, y <= 5 ? hi : (y >= 8 ? deep : petal), 8));
+    }
+    for (const [x, y] of [[6, 6], [7, 6], [8, 6], [9, 6], [7, 7], [8, 7]]) {
+      paint(x, y, vary(rand, x === 7 && y === 6 ? hi : (y === 7 ? center : deep), 7));
     }
   };
 
-  painters.wild_flower_blue = (paint, rand) => {
-    painters.wild_grass(paint, rand);
-    for (const [fx, fy] of [[4, 6], [11, 5], [7, 4]]) {
-      paint(fx, fy, vary(rand, [214, 248, 255], 6));
-      paint(fx - 1, fy, vary(rand, [104, 198, 238], 8));
-      paint(fx + 1, fy, vary(rand, [118, 178, 246], 8));
-      paint(fx, fy - 1, vary(rand, [146, 224, 252], 8));
-      paint(fx, fy + 1, vary(rand, [88, 154, 224], 8));
+  // Poppy (red dye)
+  painters.flower_poppy = (paint, rand) => {
+    paintFlowerStem(paint, rand, 9, 12, 1);
+    const dark = [154, 24, 24];
+    const mid = [208, 42, 34];
+    const hi = [238, 78, 62];
+    const core = [38, 22, 26];
+    for (let y = 4; y <= 9; y++) {
+      for (let x = 5; x <= 11; x++) {
+        if ((x === 5 || x === 11) && (y === 4 || y === 9)) continue;
+        if (x === 8 && y === 4) continue;
+        const c = (x >= 7 && x <= 9 && y >= 6 && y <= 7) ? core
+          : (y <= 5 ? hi : (y >= 8 ? dark : mid));
+        paint(x, y, vary(rand, c, 8));
+      }
+    }
+    paint(8, 6, [54, 34, 38]);
+  };
+
+  // Oxeye Daisy (white dye)
+  painters.flower_oxeye_daisy = (paint, rand) => {
+    paintFlowerStem(paint, rand, 9, 12, 0);
+    const white = [244, 244, 238];
+    const shade = [206, 210, 214];
+    const gold = [242, 198, 52];
+    const goldDark = [212, 152, 26];
+    const petals = [
+      [7, 3], [8, 3], [6, 4], [9, 4], [4, 5], [5, 5], [10, 5], [11, 5],
+      [4, 6], [5, 6], [10, 6], [11, 6], [5, 7], [10, 7],
+      [5, 8], [6, 8], [9, 8], [10, 8], [7, 9], [8, 9]
+    ];
+    for (const [x, y] of petals) {
+      paint(x, y, vary(rand, y >= 8 ? shade : white, 5));
+    }
+    for (let y = 5; y <= 7; y++) {
+      for (let x = 6; x <= 9; x++) {
+        paint(x, y, vary(rand, y === 7 ? goldDark : gold, 7));
+      }
+    }
+  };
+
+  function paintTulip(paint, rand, dark, mid, hi) {
+    paintFlowerStem(paint, rand, 9, 12, 0);
+    // Upright slender tulip leaves flanking the stem.
+    for (let y = 10; y <= 14; y++) {
+      paint(5, y, vary(rand, [64, 126, 48], 6));
+      paint(10, y, vary(rand, [54, 112, 42], 6));
+    }
+    // Cupped tulip bud with three tips.
+    for (let y = 5; y <= 9; y++) {
+      for (let x = 5; x <= 10; x++) {
+        if ((x === 5 || x === 10) && y === 9) continue;
+        const c = y === 5 ? hi : (y >= 8 ? dark : (x === 6 || x === 7 ? hi : mid));
+        paint(x, y, vary(rand, c, 7));
+      }
+    }
+    paint(5, 4, vary(rand, hi, 6));
+    paint(7, 4, vary(rand, hi, 6));
+    paint(8, 4, vary(rand, mid, 6));
+    paint(10, 4, vary(rand, mid, 6));
+  }
+
+  // Orange Tulip (orange dye)
+  painters.flower_orange_tulip = (paint, rand) => {
+    paintTulip(paint, rand, [186, 76, 18], [232, 124, 34], [250, 172, 68]);
+  };
+
+  // Pink Tulip (pink dye)
+  painters.flower_pink_tulip = (paint, rand) => {
+    paintTulip(paint, rand, [184, 78, 124], [228, 126, 168], [248, 178, 206]);
+  };
+
+  // Allium (purple dye)
+  painters.flower_allium = (paint, rand) => {
+    paintFlowerStem(paint, rand, 8, 13, 0);
+    const deep = [104, 42, 152];
+    const mid = [148, 78, 204];
+    const hi = [196, 138, 238];
+    const bright = [226, 188, 250];
+    for (let y = 3; y <= 8; y++) {
+      for (let x = 5; x <= 10; x++) {
+        const dx = x - 7.5;
+        const dy = y - 5.5;
+        if (dx * dx + dy * dy > 8.2) continue;
+        const r = rand();
+        const c = dy < -0.5 && r < 0.6 ? (r < 0.25 ? bright : hi)
+          : (dy > 1.0 ? deep : (r < 0.45 ? hi : mid));
+        paint(x, y, vary(rand, c, 8));
+      }
     }
   };
 
@@ -1133,6 +1262,40 @@ function generateAtlas() {
       }
     }
   };
+
+  // Soft woven wool blocks: knitted interlocking loops with warm highlights
+  // and subtle shadows so every colour reads as plush fleece rather than flat plastic.
+  function paintWoolTile(paint, rand, rgb) {
+    const shade = (mul, add = 0) => [
+      clamp(Math.round(rgb[0] * mul + add), 0, 255),
+      clamp(Math.round(rgb[1] * mul + add), 0, 255),
+      clamp(Math.round(rgb[2] * mul + add), 0, 255)
+    ];
+    const dark = shade(0.76, -4);
+    const mid = shade(0.94, 0);
+    const light = shade(1.06, 10);
+    const speck = shade(1.12, 18);
+    for (let y = 0; y < 16; y++) {
+      const rowShift = ((y >> 2) & 1) * 2;
+      for (let x = 0; x < 16; x++) {
+        const lx = (x + rowShift) & 3;
+        const ly = y & 3;
+        let base = mid;
+        if (ly === 3 || lx === 3) base = dark;
+        else if (ly === 0 && (lx === 0 || lx === 1)) base = light;
+        else if (rand() < 0.22) base = light;
+        else if (rand() < 0.16) base = dark;
+        paint(x, y, vary(rand, base, 6));
+      }
+    }
+    for (let i = 0; i < 14; i++) {
+      paint((rand() * 16) | 0, (rand() * 16) | 0, vary(rand, speck, 5));
+    }
+  }
+
+  for (const c of DYE_COLORS) {
+    painters[c.woolId] = (paint, rand) => paintWoolTile(paint, rand, c.rgb);
+  }
 
   for (const name of TILE_ORDER) {
     const index = TILES[name];

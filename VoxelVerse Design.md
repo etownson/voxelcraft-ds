@@ -216,6 +216,8 @@ Handheld (inventory 2×2) recipes:
 | Crafting Table |
 | Torch ×4       |
 | Meat Stew      |
+| Dyes (from flowers, charcoal & mixing) |
+| Dyed Wool blocks |
 
 Crafting table (3×3) recipes:
 
@@ -523,6 +525,9 @@ and a runtime assertion enforces that each block sits at its own id.
 | 62 | Obsidian | What a lava source hardens into; hardness 50, needs a diamond pickaxe |
 | 63 | Enchanting Table | One-slot block entity that enchants and mends gear; hardness 2.5, needs a pickaxe |
 | 64 | TNT | Lit by a torch's left click or a blast; see TNT and the explosive arrow |
+| 65–67 | Grass / Fern / Dead Bush | Real surface flora in both High and Classic graphics; replaceable when building; Grass and Fern drop 1 Wheat Seed at 12.5%; Dead Bush drops 1–2 Sticks at 50% |
+| 68–74 | Flowers (Dandelion, Poppy, Cornflower, Oxeye Daisy, Orange Tulip, Pink Tulip, Allium) | Gathered whole when broken, replantable on grass/dirt/farmland, crafted into dyes |
+| 75–86 | Wool & Dyed Wool (12 colours) | Plain white wool (`wool`) and eleven dyed wool blocks; solid placeable cubes, hardness 0.8 (sped up by shears) |
 
 Grass grows on surface terrain in grassy biomes; dirt underlies the surface layers;
 stone fills the deep rock and mountains. Water and bedrock are never placed or mined by
@@ -538,11 +543,13 @@ curated hue-shifted painterly palette (layered slate stone strata, warm loam, du
 sand, clustered leaf fronds, burnished-brass ancient-relic beacon shells with luminous
 crystal conduits, and glowing magma channels), plus dedicated tiles for the furnace faces,
 chest faces, door leaves, bed pieces, ladder rungs, crack overlay stages, the eight wheat
-stages, and purely decorative wild flora (meadow tufts, wildflowers, woodland ferns and
-desert sage). In High graphics mode, grass, leaves, wild flora and water take continuous
-biome vertex tinting from the column climate model (`temp` and `humid`) alongside subtle
-world-space macro variation. Item icons are separate procedural pixel-art canvases in
-`src/icons.js`.
+stages, seven distinct gatherable flowers, meadow grass/ferns/dead bushes, and twelve
+woven wool block colours. Grass and flowers are real blocks rendered in both High and
+Classic graphics; in High graphics mode, grass blocks, leaves, grass/fern plants and water
+take continuous biome vertex tinting from the column climate model (`temp` and `humid`)
+alongside gentle wind sway and subtle world-space macro variation. Item icons are separate
+procedural pixel-art canvases in `src/icons.js`, including dynamically tinted icons for
+dyed armour.
 
 ## Player and controls
 
@@ -655,7 +662,11 @@ block's correct tool in italics:
 | Block | Hardness | Blast resistance | Correct tool | Min tier | Drops |
 | --- | --- | --- | --- | --- | --- |
 | Dirt | 0.5 | 0.5 | *shovel* | — | Dirt |
-| Grass Block | 0.6 | 0.6 | *shovel* | — | Dirt, plus 1 seed at 2% |
+| Grass Block | 0.6 | 0.6 | *shovel* | — | Dirt |
+| Grass / Fern | 0 | 0 | — | — | 1 Wheat Seed at 12.5% |
+| Dead Bush | 0 | 0 | — | — | 1–2 Sticks at 50% |
+| Flowers (7 kinds) | 0 | 0 | — | — | Self (1 flower) |
+| Wool / Dyed Wool | 0.8 | 0.8 | *shears* | — | Self (1 wool block) |
 | Sand | 0.5 | 0.5 | *shovel* | — | Sand |
 | Snow Block | 0.2 | 0.2 | *shovel* | — | Snow |
 | Farmland | 0.6 | 0.6 | *shovel* | — | Dirt |
@@ -796,9 +807,10 @@ ingredients from the last slots first so the hotbar keeps its stacks. A single c
 whose result does not fit drops it at the walker's feet. The strip is a shortcut for a
 shape already learned, not a debug aid, so it does not mark a run assisted.
 
-Coal, charcoal, raw iron, iron ingots, diamond, leather, wool,
+Coal, charcoal, raw iron, iron ingots, diamond, leather, dyes,
 feathers, seeds and apples are material or food items and cannot be placed in the
-world.
+world. Wool (plain white from sheep, or dyed into eleven colours) and gathered flowers
+are placeable blocks.
 
 ## Armour
 
@@ -828,6 +840,14 @@ unevenly, and a piece that runs out un-equips itself. The HUD draws the set as t
 shields above the hunger bar, one per two scaled points, so ten full shields mean a full
 enchanted diamond set; the row is hidden while nothing is worn. Starvation and
 drowning damage go straight through armour.
+
+**Dyeing armour.** Any piece of armour — leather, iron or diamond, plain or enchanted —
+can be dyed in either the 2×2 pocket grid or the 3×3 crafting table by combining it with
+one or more dyes. Multiple dyes in the same craft blend using Minecraft's max-channel
+preserving RGB formula so mixed hues stay bright. Dyeing preserves durability and
+enchantments, and enchanting or mending a dyed piece keeps its colour. Combining dyed
+armour with a water bucket washes the dye off and leaves an empty bucket. The chosen hex
+colour rides as an optional 4th string element on the stack's save record (schema 8).
 
 ## Hunger and food
 
@@ -922,10 +942,10 @@ cooking while open.
 
 ## Farming: wheat, soil and apples
 
-- Seeds come from breaking grass: 2% for 1. That, plus the apple, is how a player
-  with no farm gets food started. It was 25% for 1–2, but a shovel strips grass so
-  fast that a few minutes' digging gave stacks of seeds, and a farm should be grown,
-  not dug up
+- Seeds come from breaking wild grass and ferns growing on turf: 12.5% (1 in 8) for 1
+  wheat seed, matching Minecraft. Breaking a grass-topped dirt block no longer drops
+  seeds; only grass plants do. Breaking the ground beneath a plant pops it off with its
+  normal drops
 - A hoe turns grass or dirt into farmland; a seed sown on it starts at stage 0
 - Wheat has eight growth stages (block ids 21–28), drawn as two crossed quads that grow
   taller, leaf out, and turn gold at the tip

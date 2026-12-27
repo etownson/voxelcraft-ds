@@ -158,6 +158,39 @@ When a change is *supposed* to change `strict` output (a new item, a world
 change), confirm the diff is only what you meant, rebaseline in its own
 deliberate commit, and say so in the commit message.
 
+## Visual and browser verification
+
+Automated syntax and import checks do not catch WebGL shader bugs, linear-vs-sRGB
+lighting shifts, fog leaking underground, or HUD regressions. When a browser
+automation tool (such as Chrome DevTools) is available:
+
+- **Use a scratch port and mute audio.** Run browser checks on a dedicated
+  scratch port (such as `8020`) rather than `8000` or `8010`, so `wipeSave()`
+  and test cave edits never touch a real save. Immediately mute the tab with
+  `window.__voxelcraft.setMuted(true)` (persisted per port in localStorage)
+  unless the check is specifically testing sound.
+- **Check console errors.** Inspect console messages on every browser run for
+  uncaught exceptions and WebGL/shader warnings or compile errors.
+- **Run `save-check.js` and `snapshot-check.js` in the page** whenever save
+  shapes, worldgen, blocks, items, recipes, mobs, or core simulation change.
+- **Visually inspect `tools/visual-check.js` screenshots** whenever changing
+  rendering, lighting, sky, textures, meshing, particles, held items, mobs, HUD,
+  or styles (`src/render.js`, `src/sky.js`, `src/atlas.js`, `src/mesh.js`,
+  `src/postfx.js`, `src/fx.js`, `src/held.js`, `src/mob.js`, `src/hud.js`,
+  `styles.css`):
+
+  ```js
+  const vc = await fetch('tools/visual-check.js', { cache: 'reload' }).then(r => r.text()).then(eval);
+  await vc.show('cave-torch'); // scenes: noon, sunset, night, cave-torch, cave-dark, cave-classic, flora-wool
+  ```
+
+  Do not rely on noon at spawn alone — verify torchlit caves, dark caves, sunset
+  and night, and High vs Classic mode before wrapping up.
+- **Fresh-context review on large changes.** For multi-file features, lighting
+  or shader rewrites, or save/co-op changes, run an independent review pass over
+  the diff and captured screenshots checking High and Classic graphics,
+  caves/dusk/night, save compatibility, `menuOpen()` input gating, and co-op sync.
+
 ## Pacing
 
 The mission is meant to be long, with no target length: beacon 1 at once, then

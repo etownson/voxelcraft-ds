@@ -27,7 +27,7 @@ import { BLOCKS, ITEMS, isLava } from './blocks.js';
 import { world } from './chunks.js';
 import { spawnBurstParticles } from './fx.js';
 import { buildItemCubeGeometry } from './held.js';
-import { ITEM_ICONS } from './icons.js';
+import { iconForItem } from './icons.js';
 import { player } from './player.js';
 import { createContactShadow, scene } from './render.js';
 
@@ -62,10 +62,11 @@ const dropShare = {
 };
 
 
-function itemSpriteMaterial(itemId) {
-  let material = itemSpriteMaterials.get(itemId);
+function itemSpriteMaterial(itemId, dye = null) {
+  const key = dye ? itemId + ':' + dye : itemId;
+  let material = itemSpriteMaterials.get(key);
   if (material) return material;
-  const icon = ITEM_ICONS.get(itemId);
+  const icon = iconForItem(itemId, dye);
   if (!icon) return null;
   const texture = new THREE.CanvasTexture(icon.canvas);
   texture.magFilter = THREE.NearestFilter;
@@ -77,26 +78,26 @@ function itemSpriteMaterial(itemId) {
     transparent: true,
     depthWrite: false
   });
-  itemSpriteMaterials.set(itemId, material);
+  itemSpriteMaterials.set(key, material);
   return material;
 }
 
-function createItemDropMesh(itemId) {
+function createItemDropMesh(itemId, dye = null) {
   const def = ITEMS.get(itemId);
   if (def && def.kind === 'block' && !BLOCKS[def.blockId].cutout) {
     const block = BLOCKS[def.blockId];
     return new THREE.Mesh(buildItemCubeGeometry(block), itemCubeMaterial);
   }
-  const material = itemSpriteMaterial(itemId);
+  const material = itemSpriteMaterial(itemId, dye);
   if (!material) return null;
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(0.36, 0.36, 1);
   return sprite;
 }
 
-export function spawnItemDrop(itemId, count, x, y, z, scatter = true, dur, contents) {
+export function spawnItemDrop(itemId, count, x, y, z, scatter = true, dur, contents, dye) {
   if (!ITEMS.has(itemId) || count <= 0) return null;
-  const mesh = createItemDropMesh(itemId);
+  const mesh = createItemDropMesh(itemId, dye || null);
   if (!mesh) return null;
 
   const shadow = createContactShadow(0.24);
@@ -106,6 +107,7 @@ export function spawnItemDrop(itemId, count, x, y, z, scatter = true, dur, conte
     count,
     dur,
     contents,
+    dye,
     pos: new THREE.Vector3(x, y, z),
     vel: new THREE.Vector3(
       scatter ? (Math.random() - 0.5) * 1.8 : 0,
@@ -130,8 +132,8 @@ export function spawnItemDrop(itemId, count, x, y, z, scatter = true, dur, conte
  * A stack the player threw, with the velocity it left the hand at. It is
  * shared: in a co-op room everyone sees it and anyone may pick it up.
  */
-export function tossItemDrop(itemId, count, dur, contents, x, y, z, vx, vy, vz) {
-  const entity = spawnItemDrop(itemId, count, x, y, z, false, dur, contents);
+export function tossItemDrop(itemId, count, dur, contents, x, y, z, vx, vy, vz, dye) {
+  const entity = spawnItemDrop(itemId, count, x, y, z, false, dur, contents, dye);
   if (!entity) return null;
   entity.vel.set(vx, vy, vz);
   entity.pickupDelay = TOSS_PICKUP_DELAY;
@@ -144,7 +146,7 @@ export function tossItemDrop(itemId, count, dur, contents, x, y, z, vx, vy, vz) 
 /** Another player's thrown stack, as this browser draws it. */
 export function placeSharedDrop(owner, serial, stack, x, y, z, vx, vy, vz) {
   if (!stack || findPicture(owner, serial) >= 0) return null;
-  const entity = spawnItemDrop(stack.id, stack.count, x, y, z, false, stack.dur, stack.contents);
+  const entity = spawnItemDrop(stack.id, stack.count, x, y, z, false, stack.dur, stack.contents, stack.dye);
   if (!entity) return null;
   entity.vel.set(vx, vy, vz);
   entity.thrown = true;
@@ -197,7 +199,7 @@ export function takeSharedDrop(serial, near) {
   if (near && Math.hypot(near.x - entity.pos.x, near.y - entity.pos.y, near.z - entity.pos.z) > 8) {
     return null;
   }
-  const stack = { id: entity.itemId, count: entity.count, dur: entity.dur, contents: entity.contents };
+  const stack = { id: entity.itemId, count: entity.count, dur: entity.dur, contents: entity.contents, dye: entity.dye };
   removeItemEntity(index);
   return stack;
 }
@@ -262,7 +264,7 @@ export function updateItemEntities(dt) {
           else entity.pickupDelay = entity.age + 1.2;
         }
       } else if (distance <= 0.6 && itemPickup) {
-        const leftover = itemPickup(entity.itemId, entity.count, entity.dur, entity.contents);
+        const leftover = itemPickup(entity.itemId, entity.count, entity.dur, entity.contents, entity.dye);
         if (leftover <= 0) {
           playPickupSound();
           removeItemEntity(i);

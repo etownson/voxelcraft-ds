@@ -7,9 +7,69 @@
  */
 
 import {
-  APPLE_DROP_CHANCE, B, LAVA_MAX_FLOW, WATER_MAX_FLOW, WATER_SURFACE_OFFSET, capital, clamp,
-  lavaFlowBlockDefs, waterFlowBlockDefs
+  APPLE_DROP_CHANCE, B, LAVA_MAX_FLOW, SEED_DROP_CHANCE, WATER_MAX_FLOW, WATER_SURFACE_OFFSET,
+  capital, clamp, lavaFlowBlockDefs, waterFlowBlockDefs
 } from './config.js';
+
+/**
+ * The twelve dye colours shared by flowers, dyes, dyed wool blocks and dyed
+ * armour. Plain sheep wool (`wool`) is the white entry so existing saves,
+ * beds and satchel charges keep working without any schema migration.
+ */
+export const DYE_COLORS = [
+  { key: 'white',      name: 'White',      hex: '#f0eee6', rgb: [240, 238, 230], woolId: 'wool',            blockKey: 'WOOL' },
+  { key: 'red',        name: 'Red',        hex: '#c8362e', rgb: [200, 54, 46],   woolId: 'red_wool',        blockKey: 'RED_WOOL' },
+  { key: 'orange',     name: 'Orange',     hex: '#e07826', rgb: [224, 120, 38],  woolId: 'orange_wool',     blockKey: 'ORANGE_WOOL' },
+  { key: 'yellow',     name: 'Yellow',     hex: '#e8c632', rgb: [232, 198, 50],  woolId: 'yellow_wool',     blockKey: 'YELLOW_WOOL' },
+  { key: 'lime',       name: 'Lime',       hex: '#78be32', rgb: [120, 190, 50],  woolId: 'lime_wool',       blockKey: 'LIME_WOOL' },
+  { key: 'green',      name: 'Green',      hex: '#4a8832', rgb: [74, 136, 50],   woolId: 'green_wool',      blockKey: 'GREEN_WOOL' },
+  { key: 'cyan',       name: 'Cyan',       hex: '#2b8c98', rgb: [43, 140, 152],  woolId: 'cyan_wool',       blockKey: 'CYAN_WOOL' },
+  { key: 'light_blue', name: 'Light Blue', hex: '#5fa8dc', rgb: [95, 168, 220],  woolId: 'light_blue_wool', blockKey: 'LIGHT_BLUE_WOOL' },
+  { key: 'blue',       name: 'Blue',       hex: '#3a68c8', rgb: [58, 104, 200],  woolId: 'blue_wool',       blockKey: 'BLUE_WOOL' },
+  { key: 'purple',     name: 'Purple',     hex: '#8640b8', rgb: [134, 64, 184],  woolId: 'purple_wool',     blockKey: 'PURPLE_WOOL' },
+  { key: 'pink',       name: 'Pink',       hex: '#e07ca4', rgb: [224, 124, 164], woolId: 'pink_wool',       blockKey: 'PINK_WOOL' },
+  { key: 'black',      name: 'Black',      hex: '#282830', rgb: [40, 40, 48],    woolId: 'black_wool',      blockKey: 'BLACK_WOOL' }
+];
+
+const DYE_BY_HEX = new Map(DYE_COLORS.map((c) => [c.hex.toLowerCase(), c]));
+
+/** Looks up a canonical dye entry by hex colour, or null for a custom blend. */
+export function dyeColorByHex(hex) {
+  return typeof hex === 'string' ? (DYE_BY_HEX.get(hex.toLowerCase()) || null) : null;
+}
+
+/**
+ * Minecraft's dye-blending formula: averages the RGB components of every dye in
+ * the mix, then scales brightness back to the average of each dye's peak
+ * channel so combined hues stay vivid instead of darkening toward grey.
+ */
+export function blendDyeColors(hexList) {
+  if (!hexList || hexList.length === 0) return null;
+  if (hexList.length === 1) return hexList[0].toLowerCase();
+  let rSum = 0, gSum = 0, bSum = 0, maxSum = 0;
+  for (const hex of hexList) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    rSum += r;
+    gSum += g;
+    bSum += b;
+    maxSum += Math.max(r, g, b);
+  }
+  const n = hexList.length;
+  let r = rSum / n;
+  let g = gSum / n;
+  let b = bSum / n;
+  const avgMax = maxSum / n;
+  const curMax = Math.max(r, g, b);
+  if (curMax > 0) {
+    const gain = avgMax / curMax;
+    r = clamp(Math.round(r * gain), 0, 255);
+    g = clamp(Math.round(g * gain), 0, 255);
+    b = clamp(Math.round(b * gain), 0, 255);
+  }
+  return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('');
+}
 
 export const BLOCKS = [
   { id: B.AIR, key: 'air', name: 'Air' },
@@ -17,13 +77,9 @@ export const BLOCKS = [
     id: B.GRASS, key: 'grass', name: 'Grass Block',
     tiles: { top: 'grass_top', bottom: 'dirt', side: 'grass_side' },
     solid: true, opaque: true, hardness: 0.6, tool: 'shovel',
-    // One grass block in fifty hides a seed, which is how a player with no farm
-    // at all gets the first crop planted. It is kept rare on purpose: a shovel
-    // strips grass fast, and a richer roll filled the pack with seeds.
-    drops: [
-      { item: 'dirt', min: 1, max: 1 },
-      { item: 'wheat_seeds', min: 1, max: 1, chance: 0.02 }
-    ],
+    // Grass blocks drop plain dirt; wheat seeds now come only from breaking
+    // grass plants growing on top of them, as in Minecraft.
+    drops: [{ item: 'dirt', min: 1, max: 1 }],
     placeable: true
   },
   {
@@ -395,6 +451,70 @@ BLOCKS.push({
   drops: [{ item: 'tnt', min: 1, max: 1 }], placeable: true
 });
 
+// Wild grass, ferns, desert dead bushes and flowers join next as real blocks
+// in both High and Classic graphics. Grass and ferns are replaceable when
+// building and roll 12.5% for wheat seeds when broken; flowers are gathered
+// whole, replantable on grass/dirt/farmland, and crafted into dyes.
+const FLOWER_DEFS = [
+  { id: B.DANDELION,    key: 'dandelion',    name: 'Dandelion',    tile: 'wild_flower_gold',    dye: 'yellow_dye' },
+  { id: B.POPPY,        key: 'poppy',        name: 'Poppy',        tile: 'flower_poppy',        dye: 'red_dye' },
+  { id: B.CORNFLOWER,   key: 'cornflower',   name: 'Cornflower',   tile: 'wild_flower_blue',    dye: 'blue_dye' },
+  { id: B.OXEYE_DAISY,  key: 'oxeye_daisy',  name: 'Oxeye Daisy',  tile: 'flower_oxeye_daisy',  dye: 'white_dye' },
+  { id: B.ORANGE_TULIP, key: 'orange_tulip', name: 'Orange Tulip', tile: 'flower_orange_tulip', dye: 'orange_dye' },
+  { id: B.PINK_TULIP,   key: 'pink_tulip',   name: 'Pink Tulip',   tile: 'flower_pink_tulip',   dye: 'pink_dye' },
+  { id: B.ALLIUM,       key: 'allium',       name: 'Allium',       tile: 'flower_allium',       dye: 'purple_dye' }
+];
+export const FLOWERS = FLOWER_DEFS;
+
+BLOCKS.push(
+  {
+    id: B.SHORT_GRASS, key: 'short_grass', name: 'Grass',
+    tiles: { top: 'wild_grass', bottom: 'wild_grass', side: 'wild_grass' },
+    solid: false, opaque: false, cutout: true, hardness: 0,
+    flora: true, foliageTinted: true, replaceable: true,
+    drops: [{ item: 'wheat_seeds', min: 1, max: 1, chance: SEED_DROP_CHANCE }],
+    placeable: false
+  },
+  {
+    id: B.FERN, key: 'fern', name: 'Fern',
+    tiles: { top: 'wild_fern', bottom: 'wild_fern', side: 'wild_fern' },
+    solid: false, opaque: false, cutout: true, hardness: 0,
+    flora: true, foliageTinted: true, replaceable: true,
+    drops: [{ item: 'wheat_seeds', min: 1, max: 1, chance: SEED_DROP_CHANCE }],
+    placeable: false
+  },
+  {
+    id: B.DEAD_BUSH, key: 'dead_bush', name: 'Dead Bush',
+    tiles: { top: 'desert_tuft', bottom: 'desert_tuft', side: 'desert_tuft' },
+    solid: false, opaque: false, cutout: true, hardness: 0,
+    flora: true, replaceable: true,
+    drops: [{ item: 'stick', min: 1, max: 2, chance: 0.5 }],
+    placeable: false
+  },
+  ...FLOWER_DEFS.map((f) => ({
+    id: f.id, key: f.key, name: f.name,
+    tiles: { top: f.tile, bottom: f.tile, side: f.tile },
+    solid: false, opaque: false, cutout: true, hardness: 0,
+    flora: true, placeOnTop: true, plantableOn: 'soil',
+    drops: [{ item: f.key, min: 1, max: 1 }],
+    placeable: true
+  }))
+);
+
+// Placeable wool blocks, plain white (`wool`) followed by eleven dyed colours.
+// Hardness 0.8 matches Minecraft: breaks cleanly by hand and quickly with shears.
+for (const c of DYE_COLORS) {
+  BLOCKS.push({
+    id: B[c.blockKey], key: c.woolId,
+    name: c.key === 'white' ? 'Wool' : c.name + ' Wool',
+    tiles: { top: c.woolId, bottom: c.woolId, side: c.woolId },
+    solid: true, opaque: true, hardness: 0.8, tool: 'shears',
+    wool: c.key,
+    drops: [{ item: c.woolId, min: 1, max: 1 }],
+    placeable: true
+  });
+}
+
 /**
  * How much of a blast each block soaks up, Minecraft's own blast resistance
  * numbers. Every ray of an explosion pays `(resistance + 0.3) * 0.3` for each
@@ -432,6 +552,11 @@ for (const block of BLOCKS) {
   block.ladder ??= false;
   block.wallMount ??= false;
   block.beacon ??= null;
+  block.flora ??= false;
+  block.foliageTinted ??= false;
+  block.replaceable ??= false;
+  block.plantableOn ??= null;
+  block.wool ??= null;
   // Only water carries a depth; everything else sits at -1 so isWater(id) can
   // be a single comparison against the block table.
   block.waterLevel ??= -1;
@@ -442,7 +567,7 @@ for (const block of BLOCKS) {
   block.fluidLevel ??= -1;
   block.falling ??= false;
   block.blastResistance ??= BLAST_RESISTANCE[block.key]
-    ?? (block.unbreakable ? 3600000 : block.fluid ? 100 : 0);
+    ?? (block.wool ? 0.8 : block.unbreakable ? 3600000 : block.fluid ? 100 : 0);
   if (BLOCKS[block.id] !== block) {
     throw new Error('Block ' + block.key + ' must sit at index ' + block.id);
   }
@@ -516,7 +641,8 @@ for (const block of BLOCKS) {
   if (!block.placeable) continue;
   defineItem({
     id: block.key, name: block.name, kind: 'block',
-    blockId: block.id, stack: 64
+    blockId: block.id, stack: 64,
+    ...(block.wool ? { wool: block.wool } : {})
   });
 }
 
@@ -571,10 +697,18 @@ defineItem({ id: 'apple_pie', name: 'Apple Pie', kind: 'food', stack: 64, hunger
 // the stage they plant as rather than a block id of their own.
 defineItem({ id: 'wheat_seeds', name: 'Wheat Seeds', kind: 'seed', stack: 64, plants: B.WHEAT_0 });
 defineItem({ id: 'feather', name: 'Feather', kind: 'material', stack: 64 });
-defineItem({ id: 'wool', name: 'Wool', kind: 'material', stack: 64 });
-// Shears are the one tool with no tier: they mine nothing, swing for next to
-// nothing, and exist to take wool off a sheep without hurting it.
-defineItem({ id: 'shears', name: 'Shears', kind: 'tool', tool: 'shears', stack: 1, durability: 64, damage: 1 });
+// Dyes crafted from flowers (or charcoal for black, or mixed from primaries).
+// Used to dye wool blocks and any piece of armour.
+for (const c of DYE_COLORS) {
+  defineItem({
+    id: c.key + '_dye', name: c.name + ' Dye', kind: 'dye',
+    dyeKey: c.key, dyeName: c.name, dyeColor: c.hex, woolId: c.woolId,
+    stack: 64
+  });
+}
+// Shears are the one tool with no tier: they shear sheep without hurting them
+// and speed up breaking wool blocks (Minecraft's 5x wool speed).
+defineItem({ id: 'shears', name: 'Shears', kind: 'tool', tool: 'shears', stack: 1, durability: 64, damage: 1, miningSpeed: 5 });
 // Archery arrives with beacon 2. String is what a spider leaves behind and the
 // bow's only use for it. A bow mines nothing and swings for next to nothing,
 // like the shears; one use is spent on every arrow loosed. The wood bow keeps
@@ -627,24 +761,40 @@ defineItem({ id: 'lava_bucket', name: 'Lava Bucket', kind: 'material', stack: 1 
 
 /**
  * Stacks are plain { id, count } objects, plus an optional `dur` on tools and
- * armour holding the durability left in that specific item, and an optional
- * `contents` on a packed chest holding the slots it was broken with. Keeping
- * both optional means every material stack stays exactly as compact as it was.
+ * armour holding the durability left in that specific item, an optional
+ * `contents` on a packed chest holding the slots it was broken with, and an
+ * optional `dye` hex colour on dyed armour. Keeping all three optional means
+ * every plain stack stays exactly as compact as it was.
  */
-export function makeStack(id, count, dur, contents) {
+export function makeStack(id, count, dur, contents, dye) {
   const stack = { id, count };
   if (dur != null) stack.dur = dur;
   if (contents) stack.contents = contents;
+  if (dye) stack.dye = dye;
   return stack;
+}
+
+/**
+ * Display name for a stack, naming the dye colour in front of dyed armour
+ * ("Red Leather Helmet", or "Dyed Leather Helmet" for a custom multi-dye blend).
+ */
+export function stackDisplayName(stack) {
+  if (!stack) return '';
+  const item = ITEMS.get(stack.id);
+  const base = item ? item.name : stack.id;
+  if (!stack.dye) return base;
+  const known = dyeColorByHex(stack.dye);
+  return (known ? known.name : 'Dyed') + ' ' + base;
 }
 
 /**
  * A damaged tool never merges with a fresh one, so slots must agree on `dur`.
  * A stack that carries contents never merges at all: there is no adding two
- * chests' worth of things together into one slot.
+ * chests' worth of things together into one slot. Dyed armour must agree on `dye`.
  */
 export function stacksMergeable(a, b) {
   if (a.contents || b.contents) return false;
+  if ((a.dye || null) !== (b.dye || null)) return false;
   return a.id === b.id && (a.dur == null ? b.dur == null : b.dur === a.dur);
 }
 
@@ -711,7 +861,7 @@ export function mergeStackInto(source, targetArray, start, end) {
   for (let i = start; i < end && remaining > 0; i++) {
     if (targetArray[i]) continue;
     const moved = Math.min(remaining, maxStack);
-    targetArray[i] = makeStack(source.id, moved, source.dur, source.contents);
+    targetArray[i] = makeStack(source.id, moved, source.dur, source.contents, source.dye);
     remaining -= moved;
   }
 
@@ -721,12 +871,14 @@ export function mergeStackInto(source, targetArray, start, end) {
 /** Plain readable snapshot of a stack, used by the debug hooks. */
 export function slotInfo(stack) {
   if (!stack) return null;
-  return {
+  const info = {
     id: stack.id,
     count: stack.count,
     dur: stack.dur == null ? null : stack.dur,
     max: maxDurability(stack.id) || null
   };
+  if (stack.dye) info.dye = stack.dye;
+  return info;
 }
 
 

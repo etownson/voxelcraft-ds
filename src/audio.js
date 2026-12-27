@@ -1651,6 +1651,8 @@ export function blockSoundMaterial(blockId) {
     ? BLOCK_BY_KEY.get(blockId)
     : BLOCKS[blockId];
   if (!block) return String(blockId || 'stone').toLowerCase();
+  if (block.flora) return block.key === 'dead_bush' ? 'leaves' : 'grass';
+  if (block.wool) return 'snow';
   switch (block.key) {
     case 'grass': return 'grass';
     case 'dirt': return 'dirt';

@@ -261,6 +261,16 @@ function breakBlockAt(x, y, z, id, canHarvest = true) {
     world.setBlock(tx, ty, tz, B.AIR);
     spawnItemDrop('torch', 1, tx + 0.5, ty + 0.3, tz + 0.5);
   }
+  // Grass, ferns, dead bushes and flowers standing on top of the broken block
+  // pop off with their normal drops too.
+  for (const [fx, fy, fz, fid] of world.floraHeldBy(x, y, z)) {
+    world.setBlock(fx, fy, fz, B.AIR);
+    for (const drop of BLOCKS[fid].drops ?? []) {
+      if (drop.chance != null && Math.random() >= drop.chance) continue;
+      const count = drop.min + Math.floor(Math.random() * (drop.max - drop.min + 1));
+      spawnItemDrop(drop.item, count, fx + 0.5, fy + 0.3, fz + 0.5);
+    }
+  }
   addExhaustion(EXHAUSTION.mine);
   if (packed) {
     // Straight into the pack when there is a slot for it. A packed chest left
@@ -434,26 +444,35 @@ export function tryPlaceSelectedBlock() {
   const block = BLOCKS[item.blockId];
   if (!block.placeable) return false;
 
-  const px = currentTarget.x + currentTarget.normal.x;
-  const py = currentTarget.y + currentTarget.normal.y;
-  const pz = currentTarget.z + currentTarget.normal.z;
+  // Replaceable flora (short grass, ferns, dead bushes) gives way when you
+  // place a block directly onto it, just as in Minecraft.
+  const replacingTarget = BLOCKS[currentTarget.id].replaceable;
+  const px = replacingTarget ? currentTarget.x : currentTarget.x + currentTarget.normal.x;
+  const py = replacingTarget ? currentTarget.y : currentTarget.y + currentTarget.normal.y;
+  const pz = replacingTarget ? currentTarget.z : currentTarget.z + currentTarget.normal.z;
 
   if (py < 0 || py >= WORLD_HEIGHT) return false;
-  // A fluid is the one thing a block can be set straight into, source or flow.
-  // It is also what lets a plank dam a flood, or cap a lava spill, instead of
-  // bouncing off it.
+  // A fluid or replaceable grass cell can be overwritten directly by a placed block.
   const roomId = world.getBlock(px, py, pz);
-  if (roomId !== B.AIR && !isFluid(roomId)) return false;
+  if (roomId !== B.AIR && !isFluid(roomId) && !BLOCKS[roomId].replaceable) return false;
 
   // A torch clicked onto the side of a block leans off that face; anything
-  // else that sits on top still has to be clicked onto a top face.
+  // else that sits on top still has to sit on valid supporting ground.
   let wallFacing = null;
-  if (block.wallMount && currentTarget.normal.y === 0) {
+  if (block.wallMount && !replacingTarget && currentTarget.normal.y === 0) {
     if (!BLOCKS[currentTarget.id].solid) return false;
     wallFacing = [currentTarget.normal.x, currentTarget.normal.z];
   } else if (block.placeOnTop) {
-    if (currentTarget.normal.y !== 1) return false;
-    if (!BLOCKS[world.getBlock(px, py - 1, pz)].solid) return false;
+    if (!replacingTarget && currentTarget.normal.y !== 1) return false;
+    const belowId = world.getBlock(px, py - 1, pz);
+    if (block.plantableOn === 'soil') {
+      if (belowId !== B.GRASS && belowId !== B.DIRT && belowId !== B.FARMLAND) {
+        interactionView.toast('Flowers need grass or dirt');
+        return false;
+      }
+    } else if (!BLOCKS[belowId].solid) {
+      return false;
+    }
   }
 
   // A ladder hangs off a wall instead of standing on the ground, so the face it
@@ -675,7 +694,7 @@ function pourBucket(sourceId, noun) {
   if (y < 0 || y >= WORLD_HEIGHT) return false;
 
   const roomId = world.getBlock(x, y, z);
-  if (roomId !== B.AIR && !isFluid(roomId)) {
+  if (roomId !== B.AIR && !isFluid(roomId) && !BLOCKS[roomId].replaceable) {
     interactionView.toast('Nowhere for the ' + noun + ' to go');
     return false;
   }
@@ -726,7 +745,8 @@ function placeDoor(x, y, z) {
     interactionView.toast('Doors need solid ground beneath them');
     return false;
   }
-  if (y + 1 >= WORLD_HEIGHT || world.getBlock(x, y + 1, z) !== B.AIR) {
+  const upperId = world.getBlock(x, y + 1, z);
+  if (y + 1 >= WORLD_HEIGHT || (upperId !== B.AIR && !BLOCKS[upperId].replaceable)) {
     interactionView.toast('Needs a clear block above for the door');
     return false;
   }
@@ -780,7 +800,8 @@ function placeBed(x, y, z) {
   const headX = x + facing[0];
   const headZ = z + facing[1];
 
-  if (world.getBlock(headX, y, headZ) !== B.AIR) {
+  const headRoom = world.getBlock(headX, y, headZ);
+  if (headRoom !== B.AIR && !BLOCKS[headRoom].replaceable) {
     interactionView.toast('Needs a clear cell beside for the bed');
     return false;
   }
