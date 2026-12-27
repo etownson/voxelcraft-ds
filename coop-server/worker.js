@@ -28,7 +28,10 @@ const MAX_FRAMES_PER_SECOND = 200;
 const ROOM_FULL = 4001;
 const TOO_MUCH = 4002;
 
-const ALLOWED_ORIGINS = new Set(['https://etownson.github.io']);
+const ALLOWED_ORIGINS = new Set([
+  'https://etownson.github.io',
+  'https://voxelverse.lamest.games'
+]);
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 function originAllowed(origin) {
