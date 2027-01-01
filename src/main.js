@@ -114,7 +114,7 @@ import {
   enableFallbackControls, ensurePlayerChunks, fallbackControls, gamepadState, handlePadTap,
   isMiningHeld, isPlayable, menuOpen, overlayEl, padMiningDown, prepareSpawnChunks,
   readPlayerInput, releaseMiningButton, requestLock, resetCameraStep, safeGroundY,
-  setGamepadSensitivity, setInputView, setSprintLatch, spawnPlayer, sprintLatched, syncCamera,
+  setGamepadDeadzone, setGamepadSensitivity, setInputView, setSprintLatch, spawnPlayer, sprintLatched, syncCamera,
   toggleSprintLatch, updateGamepad, updatePadStatus, updatePlayer, virtualPad
 } from './input.js';
 import {
@@ -134,7 +134,10 @@ import {
   rescaleHostileHealth, setTntCatcher, sightClear, spawnMob,
   trySpawnHostile, trySpawnPassive, updateMobs, zeroSpawnTally
 } from './mob.js';
-import { markMenuWorldEntered, menuState, padMenuTick, paintMenuCoop, paintMenuMission, setMenuActions } from './menu.js';
+import {
+  markMenuWorldEntered, menuState, padMenuTick, paintMenuCoop, paintMenuMission,
+  paintPadDeadzone, paintPadSticks, setMenuActions
+} from './menu.js';
 import { leaveRoomNow, makeRoomCode, normalizeRoomCode, resumeRoom, roomCode } from './net.js';
 import {
   TNT_BLAST_DAMAGE, TNT_BLAST_POWER, igniteTnt, litTnt, setTntExploder, setTntLitAnnouncer, updateTnt
@@ -887,10 +890,13 @@ setInputView({
     }
   },
   paintPadStatus: (text, on) => {
-    if (!padStatusEl) return;
-    padStatusEl.textContent = text;
-    padStatusEl.classList.toggle('on', on);
+    if (padStatusEl) {
+      padStatusEl.textContent = text;
+      padStatusEl.classList.toggle('on', on);
+    }
+    paintPadDeadzone();
   },
+  paintPadSticks,
   screenTap: handlePadScreenTap,
   hotbarStep: (delta) => selectHotbarSlot(currentSlot() + delta, true),
   togglePack: toggleInventory,
@@ -2152,6 +2158,7 @@ window.__voxelcraft = {
       index: gamepadState.index,
       name: gamepadState.name,
       sensitivity: gamepadState.sensitivity,
+      deadzone: gamepadState.deadzone,
       axes: gamepadState.axes.slice(),
       buttons: gamepadState.buttons.map(Boolean),
       mining: padMiningDown,
@@ -2162,6 +2169,10 @@ window.__voxelcraft = {
   },
   setGamepadSensitivity(value) {
     setGamepadSensitivity(value);
+    return this.gamepad();
+  },
+  setGamepadDeadzone(value) {
+    setGamepadDeadzone(value);
     return this.gamepad();
   },
   /** Simulate a pad button tap through the normal handler chain. */
@@ -2837,6 +2848,7 @@ window.__voxelcraft = {
         connected: gamepadState.connected,
         active: gamepadState.active,
         sensitivity: gamepadState.sensitivity,
+        deadzone: gamepadState.deadzone,
         mining: padMiningDown,
         screen: activeScreen
       },

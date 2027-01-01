@@ -42,12 +42,15 @@ import {
 } from './difficulty.js';
 import { essenceCount } from './essence.js';
 import { buildJournalBody, journalTitle } from './journal.js';
-import { PAD_BUTTON, closeMenuFromKey, gamepadState, overlayEl, startFromOverlay } from './input.js';
+import {
+  PAD_BUTTON, activeGamepadId, closeMenuFromKey, gamepadState, overlayEl, startFromOverlay
+} from './input.js';
 import { createNav, isTextField, navDevice, onNavDevice } from './menu-nav.js';
 import {
-  autoJump, cameraAssist, coopName, coordsShown, enhancedGraphics, fpsShown, lockOnAssist,
-  setAutoJump, setCameraAssist, setCoopName, setCoordsShown, setFpsShown, setGraphicsQuality,
-  setLockOnAssist, setStoryApiKey, setStoryEndpoint, setStoryModel, setStoryProvider,
+  DEFAULT_PAD_DEADZONE, autoJump, cameraAssist, coopName, coordsShown, enhancedGraphics,
+  fpsShown, lockOnAssist, onSettingsChanged, padDeadzone, setAutoJump, setCameraAssist,
+  setCoopName, setCoordsShown, setFpsShown, setGraphicsQuality, setLockOnAssist,
+  setPadDeadzone, setStoryApiKey, setStoryEndpoint, setStoryModel, setStoryProvider,
   storyApiKey, storyConfigured, storyEndpoint, storyModel, storyProvider
 } from './settings.js';
 import { formatSavedAt } from './save.js';
@@ -80,6 +83,12 @@ const fpsToggle = document.getElementById('fps-toggle');
 const coordsToggle = document.getElementById('coords-toggle');
 const cameraAssistToggle = document.getElementById('camera-assist-toggle');
 const lockOnAssistToggle = document.getElementById('lock-on-assist-toggle');
+const padDeadzoneSlider = document.getElementById('pad-deadzone');
+const padDeadzoneValueEl = document.getElementById('pad-deadzone-value');
+const padDeadzoneNoteEl = document.getElementById('pad-deadzone-note');
+const padSticksRow = document.getElementById('pad-sticks-row');
+const padStickLeftEl = document.getElementById('pad-stick-left');
+const padStickRightEl = document.getElementById('pad-stick-right');
 const autoJumpToggle = document.getElementById('auto-jump-toggle');
 const coopNameInput = document.getElementById('coop-name');
 const coopOffEl = document.getElementById('coop-off');
@@ -243,8 +252,8 @@ function showPage(name) {
   if (name === 'waypoints') paintWaypoints();
   if (name === 'settings') {
     paintDifficultyToggle(); paintFpsToggle(); paintCoordsToggle();
-    paintCameraAssistToggle(); paintLockOnAssistToggle(); paintAutoJumpToggle();
-    paintStorySettings();
+    paintPadDeadzone(); paintCameraAssistToggle(); paintLockOnAssistToggle();
+    paintAutoJumpToggle(); paintStorySettings();
   }
   if (name === 'coop') paintCoopName();
   pagesEl.scrollTop = 0;
@@ -777,6 +786,66 @@ coordsToggle.addEventListener('click', () => {
   paintCoordsToggle();
 });
 paintCoordsToggle();
+
+let lastPadSticks = { connected: false, leftText: '', rightText: '', leftActive: false, rightActive: false };
+
+/** Paints the live left/right stick deflection beside the dead-zone slider. */
+export function paintPadSticks(leftMag, rightMag, deadzone, connected) {
+  if (!padSticksRow) return;
+  const show = !!connected;
+  if (show !== lastPadSticks.connected) {
+    lastPadSticks.connected = show;
+    padSticksRow.classList.toggle('hidden', !show);
+  }
+  if (!show || shownPage !== 'settings') return;
+  const leftText = Math.round(Math.min(1, Math.max(0, leftMag)) * 100) + '%';
+  const rightText = Math.round(Math.min(1, Math.max(0, rightMag)) * 100) + '%';
+  const leftActive = leftMag > deadzone;
+  const rightActive = rightMag > deadzone;
+  if (leftText !== lastPadSticks.leftText) {
+    lastPadSticks.leftText = leftText;
+    if (padStickLeftEl) padStickLeftEl.textContent = leftText;
+  }
+  if (rightText !== lastPadSticks.rightText) {
+    lastPadSticks.rightText = rightText;
+    if (padStickRightEl) padStickRightEl.textContent = rightText;
+  }
+  if (leftActive !== lastPadSticks.leftActive) {
+    lastPadSticks.leftActive = leftActive;
+    if (padStickLeftEl) padStickLeftEl.classList.toggle('active', leftActive);
+  }
+  if (rightActive !== lastPadSticks.rightActive) {
+    lastPadSticks.rightActive = rightActive;
+    if (padStickRightEl) padStickRightEl.classList.toggle('active', rightActive);
+  }
+}
+
+export function paintPadDeadzone() {
+  const padId = activeGamepadId();
+  const dz = padDeadzone(padId);
+  const pct = Math.round(dz * 100);
+  const defPct = Math.round(DEFAULT_PAD_DEADZONE * 100);
+  if (padDeadzoneValueEl) padDeadzoneValueEl.textContent = pct + '%';
+  if (padDeadzoneSlider && padDeadzoneSlider.value !== String(pct)) {
+    padDeadzoneSlider.value = String(pct);
+  }
+  if (padDeadzoneNoteEl) {
+    padDeadzoneNoteEl.textContent = padId
+      ? 'Ignores small stick tilt near centre to quiet drift. Saved for this controller; default is ' + defPct + '%.'
+      : 'Ignores small stick tilt near centre to quiet drift on older pads. Saved per controller once one is connected; default is ' + defPct + '%.';
+  }
+  const leftMag = Math.min(1, Math.hypot(gamepadState.axes[0] || 0, gamepadState.axes[1] || 0));
+  const rightMag = Math.min(1, Math.hypot(gamepadState.axes[2] || 0, gamepadState.axes[3] || 0));
+  paintPadSticks(leftMag, rightMag, dz, gamepadState.connected);
+}
+
+if (padDeadzoneSlider) {
+  padDeadzoneSlider.addEventListener('input', () => {
+    setPadDeadzone(Number(padDeadzoneSlider.value) / 100, activeGamepadId());
+  });
+}
+onSettingsChanged(paintPadDeadzone);
+paintPadDeadzone();
 
 function paintCameraAssistToggle() {
   const on = cameraAssist();

@@ -715,6 +715,9 @@ kbd {
 }
 #overlay .pad-state { color: #7d90a2; }
 #overlay .pad-state.on { color: #7ee08a; }
+#overlay .pad-sticks { padding-top: 2px; font-size: 11px; color: #7d90a2; }
+#overlay .pad-sticks-readout { font-variant-numeric: tabular-nums; }
+#overlay .pad-sticks-readout .active { color: var(--accent); }
 #overlay .save-state { color: #7d90a2; min-width: 0; overflow-wrap: anywhere; }
 #overlay .save-state.found { color: #7ee08a; }
 #overlay .menu-button {

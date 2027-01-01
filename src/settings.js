@@ -82,6 +82,85 @@ export function setCoopName(name) {
   storageSet(SETTINGS_KEY + ':coopName', coopNameValue);
 }
 
+/* Gamepad stick dead zone: ignores small off-centre tilt so a worn controller
+   (like an old Xbox 360 pad) stops drifting, while leaving tight controllers
+   untouched. Saved per controller id once one is connected, with a fallback
+   default when no physical controller is attached. */
+export const DEFAULT_PAD_DEADZONE = 0.16;
+export const MIN_PAD_DEADZONE = 0;
+export const MAX_PAD_DEADZONE = 0.5;
+const MAX_SAVED_PAD_DEADZONES = 32;
+
+function normalizeDeadzone(value) {
+  if (value === null || value === undefined || value === '') return DEFAULT_PAD_DEADZONE;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_PAD_DEADZONE;
+  return Math.round(Math.min(MAX_PAD_DEADZONE, Math.max(MIN_PAD_DEADZONE, n)) * 100) / 100;
+}
+
+function normalizePadId(padId) {
+  return typeof padId === 'string' ? padId.trim().slice(0, 200) : '';
+}
+
+function readPadDeadzones() {
+  const raw = storageGet(SETTINGS_KEY + ':padDeadzones');
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out = {};
+    let count = 0;
+    for (const [id, value] of Object.entries(parsed)) {
+      const key = normalizePadId(id);
+      if (!key) continue;
+      if (value === null || value === undefined || value === '') continue;
+      const n = Number(value);
+      if (!Number.isFinite(n)) continue;
+      out[key] = normalizeDeadzone(n);
+      if (++count >= MAX_SAVED_PAD_DEADZONES) break;
+    }
+    return out;
+  } catch (bad) {
+    return {};
+  }
+}
+
+const storedPadDeadzone = storageGet(SETTINGS_KEY + ':padDeadzone');
+let defaultPadDeadzone = storedPadDeadzone === null
+  ? DEFAULT_PAD_DEADZONE
+  : normalizeDeadzone(storedPadDeadzone);
+const padDeadzones = readPadDeadzones();
+
+/** Stick dead zone (0..0.5) for this controller id, or the fallback default. */
+export function padDeadzone(padId = '') {
+  const key = normalizePadId(padId);
+  if (key && Object.prototype.hasOwnProperty.call(padDeadzones, key)) {
+    return padDeadzones[key];
+  }
+  return defaultPadDeadzone;
+}
+
+/** Saves a stick dead zone (0..0.5) for `padId`, or as the fallback default when empty. */
+export function setPadDeadzone(value, padId = '') {
+  const next = normalizeDeadzone(value);
+  const key = normalizePadId(padId);
+  if (key) {
+    if (next === defaultPadDeadzone && defaultPadDeadzone === DEFAULT_PAD_DEADZONE) {
+      delete padDeadzones[key];
+    } else {
+      padDeadzones[key] = next;
+      const keys = Object.keys(padDeadzones);
+      while (keys.length > MAX_SAVED_PAD_DEADZONES) delete padDeadzones[keys.shift()];
+    }
+    storageSet(SETTINGS_KEY + ':padDeadzones', JSON.stringify(padDeadzones));
+  } else {
+    defaultPadDeadzone = next;
+    storageSet(SETTINGS_KEY + ':padDeadzone', String(defaultPadDeadzone));
+  }
+  for (const listener of listeners) listener();
+  return next;
+}
+
 /* Camera assist, for a pad player who finds the right stick hard to work
    while steering: the view follows the walk and levels its tilt (see
    src/camera-assist.js). It belongs to the person holding the pad, not to the

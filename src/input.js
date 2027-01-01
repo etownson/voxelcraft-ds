@@ -43,7 +43,9 @@ import { applyLook, exhaustForMovement, player, turnPlayer, view } from './playe
 import { camera, renderer } from './render.js';
 import { cancelChargeThrow, releaseChargeThrow } from './satchel.js';
 import { say } from './say.js';
-import { autoJump, cameraAssist, lockOnAssist } from './settings.js';
+import {
+  autoJump, cameraAssist, lockOnAssist, onSettingsChanged, padDeadzone, setPadDeadzone
+} from './settings.js';
 import { caveCarvesAt, sampleColumn, terrainHeight, treeAt } from './worldgen.js';
 
 export const canvas = renderer.domElement;
@@ -60,6 +62,7 @@ const inputView = {
   paintSprint: () => {},
   paintSensitivity: () => {},
   paintPadStatus: () => {},
+  paintPadSticks: () => {},
   screenTap: () => {},
   hotbarStep: () => {},
   togglePack: () => {},
@@ -842,8 +845,10 @@ if (padSensSlider) {
 
 window.addEventListener('gamepadconnected', (event) => {
   gamepadState.index = event.gamepad.index;
+  gamepadState.id = String(event.gamepad.id || '').trim().slice(0, 200);
   gamepadState.name = String(event.gamepad.id || 'Gamepad').slice(0, 48);
   gamepadState.connected = true;
+  syncDeadzoneState();
   updatePadStatus();
   say('Gamepad connected');
 });
@@ -1029,7 +1034,6 @@ window.addEventListener('blur', () => {
    11b. GAMEPAD INPUT (Web Gamepad API)
    ============================================================ */
 
-const GP_DEADZONE = 0.16;
 const GP_LOOK_SPEED = 2.3;            // radians per second at sensitivity 1
 export const GP_MENU_AXIS_THRESHOLD = 0.55;
 export const GP_MENU_REPEAT_DELAY = 0.34;
@@ -1046,10 +1050,12 @@ export const PAD_BUTTON = {
 
 export const gamepadState = {
   index: null,
+  id: '',
   name: '',
   connected: false,
   active: false,
   sensitivity: 1,
+  deadzone: padDeadzone(),
   axes: [0, 0, 0, 0],
   buttons: new Array(17).fill(false),
   pressed: new Array(17).fill(false),
@@ -1120,9 +1126,33 @@ function takePadResume() {
 /** Control was taken away again before any frame came round: nothing owed. */
 function dropPadResume() { padResumeFrame = false; }
 
+/** The connected physical controller's full id, or '' when none or virtual. */
+export function activeGamepadId() {
+  return gamepadState.connected && !virtualPad.active ? gamepadState.id : '';
+}
+
+function syncDeadzoneState() {
+  gamepadState.deadzone = padDeadzone(activeGamepadId());
+}
+
+onSettingsChanged(syncDeadzoneState);
+
+/**
+ * Reads one stick axis after a radial scaled dead zone: inside the dead zone
+ * both axes of that stick read 0, and past it the remaining travel rescales
+ * smoothly to 0..1 so raising the dead zone for a drifting pad keeps fine
+ * control instead of jumping straight into fast movement or look.
+ */
 export function gpAxis(index) {
-  const value = gamepadState.axes[index] || 0;
-  return Math.abs(value) < GP_DEADZONE ? 0 : value;
+  if (index < 0 || index > 3) return 0;
+  const pair = index < 2 ? 0 : 2;
+  const x = gamepadState.axes[pair] || 0;
+  const y = gamepadState.axes[pair + 1] || 0;
+  const dz = gamepadState.deadzone;
+  const mag = Math.hypot(x, y);
+  if (mag <= dz || dz >= 1) return 0;
+  const scaled = Math.min(1, (mag - dz) / (1 - dz));
+  return ((index & 1) ? y : x) * (scaled / mag);
 }
 
 function gpButton(name) {
@@ -1143,6 +1173,12 @@ export function setGamepadSensitivity(value) {
   const next = Math.round(clamp(Number(value) || 1, 0.3, 3) * 10) / 10;
   gamepadState.sensitivity = next;
   inputView.paintSensitivity(next);
+  return next;
+}
+
+export function setGamepadDeadzone(value) {
+  const next = setPadDeadzone(value, activeGamepadId());
+  gamepadState.deadzone = next;
   return next;
 }
 
@@ -1187,8 +1223,9 @@ function gamepadHasInput(pad) {
     }
   }
   const axes = pad.axes || [];
-  return Math.hypot(axes[0] || 0, axes[1] || 0) > GP_DEADZONE ||
-    Math.hypot(axes[2] || 0, axes[3] || 0) > GP_DEADZONE;
+  const dz = padDeadzone(pad.id);
+  return Math.hypot(axes[0] || 0, axes[1] || 0) > dz ||
+    Math.hypot(axes[2] || 0, axes[3] || 0) > dz;
 }
 
 export function releasePadMining() {
@@ -1225,30 +1262,37 @@ function pollGamepad(dt) {
       gamepadState.connected = false;
       gamepadState.active = false;
       gamepadState.index = null;
+      gamepadState.id = '';
       gamepadState.name = '';
       gamepadState.axes = [0, 0, 0, 0];
       gamepadState.buttons.fill(false);
       gamepadState.prev.fill(false);
       gamepadState.pressed.fill(false);
+      syncDeadzoneState();
       releasePadMining();
       clearSprintLatch();
       say('Gamepad disconnected');
       updatePadStatus();
+      inputView.paintPadSticks(0, 0, gamepadState.deadzone, false);
     }
     return;
   }
 
   let axes;
   let rawButtons;
+  let padChanged = false;
 
   if (virtualPad.active) {
     axes = virtualPad.axes;
     rawButtons = virtualPad.buttons;
   } else {
-    if (pad.index !== gamepadState.index) {
+    const nextId = String(pad.id || '').trim().slice(0, 200);
+    if (pad.index !== gamepadState.index || nextId !== gamepadState.id) {
       gamepadState.index = pad.index;
+      gamepadState.id = nextId;
       gamepadState.name = String(pad.id || 'Gamepad').slice(0, 48);
       gamepadState.prev.fill(false);
+      padChanged = true;
       say('Gamepad connected');
     }
     axes = pad.axes || [];
@@ -1261,6 +1305,7 @@ function pollGamepad(dt) {
   }
 
   gamepadState.connected = true;
+  syncDeadzoneState();
   gamepadState.axes = [
     Number(axes[0]) || 0,
     Number(axes[1]) || 0,
@@ -1275,11 +1320,18 @@ function pollGamepad(dt) {
   gamepadState.prev = normalized;
   gamepadState.buttons = normalized;
 
-  if (!wasConnected) updatePadStatus();
+  if (!wasConnected || padChanged) updatePadStatus();
+
+  const dz = gamepadState.deadzone;
+  const leftMag = Math.hypot(gamepadState.axes[0], gamepadState.axes[1]);
+  const rightMag = Math.hypot(gamepadState.axes[2], gamepadState.axes[3]);
+  if (!overlayEl.classList.contains('hidden')) {
+    inputView.paintPadSticks(Math.min(1, leftMag), Math.min(1, rightMag), dz, true);
+  }
 
   const anyInput = gamepadState.pressed.some(Boolean) ||
-    Math.hypot(gamepadState.axes[0], gamepadState.axes[1]) > GP_DEADZONE ||
-    Math.hypot(gamepadState.axes[2], gamepadState.axes[3]) > GP_DEADZONE ||
+    leftMag > dz ||
+    rightMag > dz ||
     gamepadState.buttons.some(Boolean);
 
   if (anyInput && !gamepadState.active) {

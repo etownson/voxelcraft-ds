@@ -588,12 +588,21 @@ A first-person controller:
   swimming, on a ladder, or at a wall a jump could not get over, and it works the
   same for keyboard and pad
 - Gamepad support via the Web Gamepad API: left stick moves, right stick looks
-  (configurable sensitivity), A/Cross jumps, right trigger mines/attacks, left trigger
+  (configurable sensitivity and stick dead zone), A/Cross jumps, right trigger mines/attacks, left trigger
   places/interacts, shoulder buttons scroll the hotbar, B/L3 latches sprint,
   R3 (the right stick pressed in) drops one of the held item, Y opens the inventory, View/Back opens the journal, and Start/Menu opens the main
   menu. Menu grids are walked with the D-pad or stick: A picks up and places whole
   stacks, X takes half a stack and places one item, Y/Triangle quick-moves, B or
   View/Back closes
+- Stick dead zone (Settings → Controller, 0%–50%, default 16%, a per-browser
+  preference outside the save) applies a radial scaled dead zone to each stick:
+  tilt inside the dead zone reads zero (and does not wake the pad or scroll menus),
+  while travel past it rescales smoothly to full range so raising it for a worn
+  controller with drift keeps fine movement and aim. Saved per controller id once
+  one is connected (with a fallback default when disconnected), so a drifting pad
+  does not widen the dead zone on other controllers; Settings also shows live left
+  and right stick tilt while a pad is connected, highlighting whichever stick
+  crosses the dead zone
 - Camera assist (Settings → Controller, off by default, a per-browser preference
   outside the save) is for a pad player who finds working both sticks at once hard.
   Once the right stick has rested for 0.8 s the view turns itself (`src/camera-assist.js`):
@@ -1740,7 +1749,8 @@ averaging and diagonal AO anisotropy correction:
   blank label, as from a pad, is numbered); saved spots show their coordinates and
   can be deleted. They live in their own localStorage key, written for this world's
   seed and SP0, so a save-schema bump never costs them and Reset world forgets them. Each world keeps its own list.
-  Settings carries the gamepad status, a look-sensitivity slider, the frame-rate
+  Settings carries the gamepad status, look-sensitivity and stick dead-zone sliders
+  (with a live stick-tilt readout while a pad is connected), the frame-rate
   and coordinates toggles, the Master, Sound effects and Music sliders, and New
   world, which asks *Erase this world for good?* inside the card with Keep it
   highlighted, so a pad can answer. Guide is plain text for a newcomer: the basics
